@@ -8,6 +8,8 @@ Compare how six hashing methods recognize altered copies of a picture: SHA-256, 
 
 Everything runs in the browser. Uploaded pictures are never sent anywhere.
 
+Live at https://perceptual-hash-playground.up.railway.app
+
 ## Structure
 
 - `web/`: Next.js app, exported as static files
@@ -27,6 +29,16 @@ npm run dev      # http://localhost:3000
 npm test         # hashes against imagehash and pdqhash
 npm run build    # static site in web/out
 ```
+
+## Deployment
+
+Hosted as a static Website in the Railway project `perceptual-hash-playground`. Railway builds `web/` on each push and serves `web/out` from its edge. No container runs, and Railway doesn't bill static sites.
+
+| Setting | `web` |
+|---|---|
+| Root directory | `/web` |
+| Builder | Railpack |
+| Watch paths | `/web/**` |
 
 ## Accuracy
 
