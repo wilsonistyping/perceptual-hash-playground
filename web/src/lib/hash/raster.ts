@@ -84,7 +84,7 @@ function mirror({ width, height, data }: Gray): Gray {
   return { width, height, data: out };
 }
 
-/** The seven other ways a picture can be turned or flipped. */
+/** The seven other ways to turn or flip a picture, named by what was done to it. */
 export function otherOrientations(image: Gray): { name: Orientation; image: Gray }[] {
   const turn = (g: Gray) => mirror(transpose(g));
   const r90 = turn(image);
