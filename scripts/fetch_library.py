@@ -23,6 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "web" / "public" / "library"
 MANIFEST = ROOT / "web" / "src" / "lib" / "library.json"
 MAX_SIDE = 640
+# Commons entries whose author field is broken HTML.
+AUTHORS = {"Domestic shorthair cat portrait in grass.jpg": "Marko Milivojevic, Pixnio"}
 HEADERS = {"User-Agent": "perceptual-hash-playground-library/1.0"}
 
 # id, title, note, work, series, source (Commons file name, or a path in this repo)
@@ -95,7 +97,7 @@ def from_commons(name):
         "source": info["descriptionurl"],
         "license": meta.get("LicenseShortName", ""),
         "licenseUrl": meta.get("LicenseUrl"),
-        "author": meta.get("Artist", ""),
+        "author": AUTHORS.get(name, meta.get("Artist", "")),
     }
     return get(info["thumburl"]), credit
 
