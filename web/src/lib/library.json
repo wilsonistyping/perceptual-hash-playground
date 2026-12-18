@@ -1,0 +1,527 @@
+[
+  {
+    "id": "mona-lisa",
+    "title": "Mona Lisa",
+    "note": "Louvre",
+    "work": "mona-lisa",
+    "series": "mona-lisa",
+    "width": 429,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Leonardo da Vinci"
+    }
+  },
+  {
+    "id": "mona-lisa-natural",
+    "title": "Mona Lisa",
+    "note": "Color-corrected scan",
+    "work": "mona-lisa",
+    "series": "mona-lisa",
+    "width": 429,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_natural_color.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Leonardo da Vinci"
+    }
+  },
+  {
+    "id": "mona-lisa-contrast",
+    "title": "Mona Lisa",
+    "note": "High-contrast scan",
+    "work": "mona-lisa",
+    "series": "mona-lisa",
+    "width": 425,
+    "height": 640,
+    "credit": null
+  },
+  {
+    "id": "mona-lisa-smoothed",
+    "title": "Mona Lisa",
+    "note": "Smoothed, saturated",
+    "work": "mona-lisa",
+    "series": "mona-lisa",
+    "width": 477,
+    "height": 640,
+    "credit": null
+  },
+  {
+    "id": "mona-lisa-closeup",
+    "title": "Mona Lisa",
+    "note": "Close crop",
+    "work": "mona-lisa",
+    "series": "mona-lisa",
+    "width": 640,
+    "height": 360,
+    "credit": null
+  },
+  {
+    "id": "mona-lisa-moustache",
+    "title": "Mona Lisa",
+    "note": "Moustache drawn on",
+    "work": "mona-lisa",
+    "series": "mona-lisa",
+    "width": 429,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched_reduced_50%25_with_moustache_and_Beard.png",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "author": "Copyleft"
+    }
+  },
+  {
+    "id": "mona-lisa-glass",
+    "title": "Mona Lisa",
+    "note": "Photographed in the gallery",
+    "work": "mona-lisa",
+    "series": "mona-lisa",
+    "width": 640,
+    "height": 427,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:The_Mona_Lisa_behind_glass.jpg",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "author": "Victor Grigas"
+    }
+  },
+  {
+    "id": "mona-lisa-prado",
+    "title": "Mona Lisa",
+    "note": "Prado workshop copy",
+    "work": "mona-lisa-prado",
+    "series": "mona-lisa",
+    "width": 492,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Gioconda_(copia_del_Museo_del_Prado_restaurada).jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Apprentice of Leonardo da Vinci."
+    }
+  },
+  {
+    "id": "mona-lisa-isleworth",
+    "title": "Isleworth Mona Lisa",
+    "note": "Disputed earlier version",
+    "work": "mona-lisa-isleworth",
+    "series": "mona-lisa",
+    "width": 484,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:The_Isleworth_Mona_Lisa.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Attributed to Leonardo da Vinci"
+    }
+  },
+  {
+    "id": "bedroom-amsterdam",
+    "title": "The Bedroom",
+    "note": "First version, Amsterdam",
+    "work": "bedroom-1",
+    "series": "bedroom",
+    "width": 640,
+    "height": 508,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_De_slaapkamer_-_Google_Art_Project.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": ""
+    }
+  },
+  {
+    "id": "bedroom-chicago",
+    "title": "The Bedroom",
+    "note": "Second version, Chicago",
+    "work": "bedroom-2",
+    "series": "bedroom",
+    "width": 640,
+    "height": 499,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_The_Bedroom_-_Google_Art_Project.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Vincent van Gogh"
+    }
+  },
+  {
+    "id": "bedroom-paris",
+    "title": "The Bedroom",
+    "note": "Third version, Paris",
+    "work": "bedroom-3",
+    "series": "bedroom",
+    "width": 640,
+    "height": 496,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Van_Gogh%27s_Bedroom_in_Arles_-_Google_Art_Project.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Vincent van Gogh"
+    }
+  },
+  {
+    "id": "sunflowers-london",
+    "title": "Sunflowers",
+    "note": "London",
+    "work": "sunflowers-london",
+    "series": "sunflowers",
+    "width": 503,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Sunflowers_(1888,_National_Gallery_London).jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Vincent van Gogh"
+    }
+  },
+  {
+    "id": "sunflowers-london-scan",
+    "title": "Sunflowers",
+    "note": "London, older scan",
+    "work": "sunflowers-london",
+    "series": "sunflowers",
+    "width": 507,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_127.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Vincent van Gogh"
+    }
+  },
+  {
+    "id": "sunflowers-munich",
+    "title": "Sunflowers",
+    "note": "Munich",
+    "work": "sunflowers-munich",
+    "series": "sunflowers",
+    "width": 512,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_128.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Vincent van Gogh"
+    }
+  },
+  {
+    "id": "rouen-met",
+    "title": "Rouen Cathedral",
+    "note": "The Portal, New York",
+    "work": "rouen-met",
+    "series": "rouen",
+    "width": 424,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Rouen_Cathedral-_The_Portal_(Sunlight)_MET_DT2185.jpg",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "Claude Monet"
+    }
+  },
+  {
+    "id": "rouen-met-scan",
+    "title": "Rouen Cathedral",
+    "note": "The Portal, older scan",
+    "work": "rouen-met",
+    "series": "rouen",
+    "width": 411,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Rouen_Cathedral_-_The_Portal_(Sunlight).jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Claude Monet"
+    }
+  },
+  {
+    "id": "rouen-washington",
+    "title": "Rouen Cathedral",
+    "note": "West Façade, Washington",
+    "work": "rouen-nga",
+    "series": "rouen",
+    "width": 419,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Claude_Monet,_Rouen_Cathedral,_West_Fa%C3%A7ade,_Sunlight,_1894,_NGA_46654.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Claude Monet"
+    }
+  },
+  {
+    "id": "wave",
+    "title": "The Great Wave",
+    "note": "19th-century print",
+    "work": "wave",
+    "series": "wave",
+    "width": 640,
+    "height": 430,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Katsushika Hokusai"
+    }
+  },
+  {
+    "id": "wave-met",
+    "title": "The Great Wave",
+    "note": "Another print, New York",
+    "work": "wave",
+    "series": "wave",
+    "width": 640,
+    "height": 437,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:%E3%80%8C%E5%AF%8C%E5%B6%BD%E4%B8%89%E5%8D%81%E5%85%AD%E6%99%AF_%E7%A5%9E%E5%A5%88%E5%B7%9D%E6%B2%96%E6%B5%AA%E8%A3%8F%E3%80%8D-Under_the_Wave_off_Kanagawa_(Kanagawa_oki_nami_ura),_or_The_Great_Wave,_from_the_series_Thirty-six_Views_of_Mount_Fuji_(Fugaku_sanj%C5%ABrokkei)_MET_DP141042.jpg",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "Katsushika Hokusai"
+    }
+  },
+  {
+    "id": "earthrise",
+    "title": "Earthrise",
+    "note": "As published",
+    "work": "earthrise",
+    "series": "earthrise",
+    "width": 640,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "NASA/Bill Anders"
+    }
+  },
+  {
+    "id": "earthrise-scan",
+    "title": "Earthrise",
+    "note": "Another scan",
+    "work": "earthrise",
+    "series": "earthrise",
+    "width": 640,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:AS08-14-2383.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "NASA"
+    }
+  },
+  {
+    "id": "blue-marble",
+    "title": "The Blue Marble",
+    "note": "As published",
+    "work": "blue-marble",
+    "series": "blue-marble",
+    "width": 640,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:The_Blue_Marble_(remastered).jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "NASA/Apollo 17 crew; taken by either Harrison Schmitt or Ron Evans"
+    }
+  },
+  {
+    "id": "blue-marble-original",
+    "title": "The Blue Marble",
+    "note": "As shot: south up, uncropped",
+    "work": "blue-marble",
+    "series": "blue-marble",
+    "width": 640,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Apollo_17_Blue_Marble_original_orientation_(AS17-148-22727).jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "NASA"
+    }
+  },
+  {
+    "id": "migrant-mother",
+    "title": "Migrant Mother",
+    "note": "Library of Congress",
+    "work": "migrant-mother",
+    "series": "migrant-mother",
+    "width": 499,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Migrant_Mother_(LOC_fsa.8b29516).jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Lange, Dorothea(w), photographer."
+    }
+  },
+  {
+    "id": "migrant-mother-color",
+    "title": "Migrant Mother",
+    "note": "Colorized",
+    "work": "migrant-mother",
+    "series": "migrant-mother",
+    "width": 502,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Migrant-mother-02_photographie_originale_coloris%C3%A9e_(crop).jpg",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "author": "Madelgarius"
+    }
+  },
+  {
+    "id": "pearl-earring",
+    "title": "Girl with a Pearl Earring",
+    "note": "Vermeer",
+    "work": "pearl-earring",
+    "series": "pearl-earring",
+    "width": 540,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:1665_Girl_with_a_Pearl_Earring.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Johannes Vermeer"
+    }
+  },
+  {
+    "id": "pearl-earring-scan",
+    "title": "Girl with a Pearl Earring",
+    "note": "Older scan",
+    "work": "pearl-earring",
+    "series": "pearl-earring",
+    "width": 541,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Girl_with_a_Pearl_Earring.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Johannes Vermeer"
+    }
+  },
+  {
+    "id": "starry-night",
+    "title": "Starry Night Over the Rhône",
+    "note": "Van Gogh",
+    "work": "starry-night",
+    "series": "starry-night",
+    "width": 640,
+    "height": 495,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Vincent van Gogh"
+    }
+  },
+  {
+    "id": "wanderer",
+    "title": "Wanderer above the Sea of Fog",
+    "note": "Friedrich",
+    "work": "wanderer",
+    "series": "wanderer",
+    "width": 499,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_Wanderer_above_the_Sea_of_Fog.jpeg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Caspar David Friedrich"
+    }
+  },
+  {
+    "id": "las-meninas",
+    "title": "Las Meninas",
+    "note": "Velázquez",
+    "work": "las-meninas",
+    "series": "las-meninas",
+    "width": 556,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Las_Meninas,_by_Diego_Vel%C3%A1zquez,_from_Prado_in_Google_EarthFXD.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Diego Velázquez"
+    }
+  },
+  {
+    "id": "wheatstacks",
+    "title": "Wheatstacks",
+    "note": "Monet",
+    "work": "wheatstacks",
+    "series": "wheatstacks",
+    "width": 640,
+    "height": 412,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Claude_Monet_(French_-_Wheatstacks,_Snow_Effect,_Morning_-_Google_Art_Project.jpg",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "author": "Claude Monet"
+    }
+  },
+  {
+    "id": "tabby",
+    "title": "Tabby cat",
+    "note": "Photograph",
+    "work": "tabby",
+    "series": "tabby",
+    "width": 533,
+    "height": 640,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Tabby_cat_with_blue_eyes-3336579.jpg",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "AdinaVoicu"
+    }
+  },
+  {
+    "id": "grass-cat",
+    "title": "Shorthair cat",
+    "note": "Photograph",
+    "work": "grass-cat",
+    "series": "grass-cat",
+    "width": 640,
+    "height": 427,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Domestic_shorthair_cat_portrait_in_grass.jpg",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "Marko Milivojevic, Pixnio"
+    }
+  },
+  {
+    "id": "frontenac",
+    "title": "Château Frontenac",
+    "note": "Photograph",
+    "work": "frontenac",
+    "series": "frontenac",
+    "width": 640,
+    "height": 409,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Chateau_Frontenac_illuminated_at_night_in_Quebec_City.jpg",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "Wilfredo Rodríguez (Wilfredor)"
+    }
+  },
+  {
+    "id": "hong-kong",
+    "title": "Hong Kong in a typhoon",
+    "note": "Photograph",
+    "work": "hong-kong",
+    "series": "hong-kong",
+    "width": 640,
+    "height": 425,
+    "credit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Hong_Kong_skyscrapers_in_a_night_of_typhoon.jpg",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "Wilfredo Rodríguez (Wilfredor)"
+    }
+  }
+]

@@ -1,0 +1,110 @@
+"use client";
+
+interface IntervalSliderProps {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  labeledValues: number[];
+  formatValue?: (value: number) => string;
+  formatTick?: (value: number) => string;
+  onChange: (value: number) => void;
+  disabled?: boolean;
+  className?: string;
+}
+
+export function IntervalSlider({
+  id,
+  label,
+  value,
+  min,
+  max,
+  step,
+  labeledValues,
+  formatValue = (v) => `${v}%`,
+  formatTick,
+  onChange,
+  disabled = false,
+  className = "min-w-[200px] flex-1 max-w-[300px]",
+}: IntervalSliderProps) {
+  const ticks: number[] = [];
+  for (let v = min; v <= max; v += step) {
+    ticks.push(Number(v.toFixed(6)));
+  }
+
+  const labelSet = new Set(labeledValues);
+  const pct = ((value - min) / (max - min)) * 100;
+  const renderTick = formatTick ?? formatValue;
+
+  return (
+    <div className={`flex flex-col gap-0.5 ${className}`}>
+      <div className="flex items-center justify-between text-xs">
+        <label htmlFor={id} className="text-zinc-400">
+          {label}
+        </label>
+        <span className="font-mono tabular-nums text-zinc-200">
+          {formatValue(value)}
+        </span>
+      </div>
+
+      <div className="relative pt-0.5">
+        <div className="relative h-4 flex items-center">
+          <div className="w-full h-[2px] bg-zinc-700 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-amber-400"
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+
+          <input
+            id={id}
+            type="range"
+            min={min}
+            max={max}
+            step={step}
+            value={value}
+            disabled={disabled}
+            onChange={(e) => onChange(Number(e.target.value))}
+            className="calibrated-slider absolute inset-0 w-full h-full cursor-pointer disabled:cursor-not-allowed"
+          />
+        </div>
+
+        {/* Tick marks aligned to the exact thumb center travel range (7px inset each side) */}
+        <div
+          aria-hidden="true"
+          className="relative mx-[7px] h-4 pointer-events-none"
+        >
+          {ticks.map((tick) => {
+            const pos = ((tick - min) / (max - min)) * 100;
+            const isMajor = labelSet.has(tick);
+            const isActive = tick === value;
+            return (
+              <div
+                key={tick}
+                className="absolute top-0 -translate-x-1/2 flex flex-col items-center"
+                style={{ left: `${pos}%` }}
+              >
+                <span
+                  className={
+                    isActive
+                      ? "w-[1.5px] h-2 bg-amber-400"
+                      : isMajor
+                        ? "w-px h-2 bg-zinc-500"
+                        : "w-px h-1 bg-zinc-700"
+                  }
+                />
+                {isMajor && (
+                  <span className="mt-0.5 text-[10px] leading-none font-mono tabular-nums text-zinc-500">
+                    {renderTick(tick)}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
