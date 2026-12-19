@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import {
   ALGORITHMS,
   algorithmById,
@@ -32,12 +33,12 @@ export function SearchControls({ algorithmId, onAlgorithm, cutoffs, onCutoff }: 
   const algorithm = algorithmById[algorithmId];
   return (
     <div className="flex flex-col gap-3">
-      <div role="radiogroup" aria-label="Method" className="flex flex-col">
+      <div role="radiogroup" aria-label="Method" className="grid grid-cols-2 gap-x-2 lg:grid-cols-1">
         {ALGORITHMS.map((option) => (
           <div
             key={option.id}
-            className={`relative flex rounded-md transition-colors ${
-              option.id === algorithmId ? "bg-zinc-800" : "hover:bg-zinc-900"
+            className={`relative flex rounded-md transition-colors max-lg:odd:[&_[role=tooltip]]:left-0 ${
+              option.id === algorithmId ? "bg-zinc-700" : "hover:bg-zinc-800"
             }`}
           >
             <button
@@ -45,9 +46,10 @@ export function SearchControls({ algorithmId, onAlgorithm, cutoffs, onCutoff }: 
               role="radio"
               aria-checked={option.id === algorithmId}
               onClick={() => onAlgorithm(option.id)}
-              className="flex-1 px-2 py-1.5 text-left text-xs font-medium text-zinc-100"
+              className="flex flex-1 items-center justify-between px-2 h-7 text-left text-sm font-medium text-zinc-100"
             >
               {option.name}
+              {option.id === algorithmId && <ChevronRight size={16} />}
             </button>
             <MethodInfo algorithm={option} />
           </div>
@@ -56,12 +58,12 @@ export function SearchControls({ algorithmId, onAlgorithm, cutoffs, onCutoff }: 
       {algorithm.cutoff ? (
         <CutoffSlider
           algorithm={algorithm}
-          label="Cutoff"
+          label={algorithm.kind === "color" ? "Cutoff" : "Cutoff (bits)"}
           value={cutoffs[algorithmId]}
           onChange={(value) => onCutoff(algorithmId, value)}
         />
       ) : (
-        <p className="text-xs text-zinc-400">Matches only an identical file, so there is no cutoff.</p>
+        <p className="text-xs text-zinc-400">Exact file match</p>
       )}
     </div>
   );
@@ -147,101 +149,126 @@ export function SearchView({
   }).filter((lane) => lane.all.length > 0);
 
   return (
-    <div className="flex flex-col gap-3 min-w-0">
-      <section className="rounded-md bg-zinc-950 border border-zinc-800/90 p-3">
-        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-300">
-          <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-good" /> Correct match
+    <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
+      <section className="rounded-md border border-zinc-800 bg-zinc-950 p-3">
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-300">
+          <h2 className="mr-auto w-full text-sm font-semibold text-zinc-100 sm:w-auto">
+            {algorithm.kind === "color" ? "Color distance" : "Distance (bits)"}
+          </h2>
+          <span className="flex items-center gap-1">
+            <span className="size-2 rounded-full bg-good" /> Match
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-bad" /> False match
+          <span className="flex items-center gap-1">
+            <span className="size-2 rotate-45 bg-bad" /> False match
           </span>
-          <span className="flex items-center gap-1.5">
+          <span className="flex items-center gap-1">
             <span className="size-2 rounded-full bg-zinc-500" /> No match
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-3 w-0.5 bg-amber-400" /> Cutoff
-          </span>
+          {algorithm.cutoff && (
+            <span className="flex items-center gap-1 tabular-nums">
+              <span className="h-3 w-0.5 bg-amber-400" /> Cutoff {cutoff}
+            </span>
+          )}
         </div>
-        <StripPlot lanes={lanes} cutoff={cutoff} size={algorithm.size} />
+        <StripPlot key={algorithmId} lanes={lanes} cutoff={cutoff} maxCutoff={algorithm.cutoff?.max} />
       </section>
-      <section className="rounded-md bg-zinc-950 border border-zinc-800/90 p-3 flex flex-col gap-3">
-        <Results title="Match" results={matched} matches />
-        <Results title="No match" results={missed} matches={false} />
+      <section
+        aria-label="Search results"
+        className="relative rounded-md border border-zinc-800 bg-zinc-950 lg:min-h-64 lg:flex-1"
+      >
+        <div className="space-y-3 p-3 lg:absolute lg:inset-0 lg:overflow-y-auto [color-scheme:dark]">
+          <Results title="Matches" results={matched} matches />
+          <Results title="No match" results={missed} matches={false} />
+        </div>
       </section>
     </div>
   );
 }
 
-const LANE_HEIGHT = 48;
-const DOT = 10;
-const MAX_STACK = 4;
-
-/** Dots that share a spot pile upwards. */
-function stack(lane: Lane, end: number): { result: Found; level: number }[] {
-  const heights = new Map<number, number>();
-  return lane.all.map((result) => {
-    const spot = Math.round((result.distance / end) * 80);
-    const level = heights.get(spot) ?? 0;
-    heights.set(spot, level + 1);
-    return { result, level: Math.min(level, MAX_STACK - 1) };
+// Place each result at its measured distance, stacking close neighbors on narrow screens.
+function stack(lane: Lane, end: number, width: number, dot: number) {
+  const right: number[] = [];
+  const dots = lane.all.map((result) => {
+    const x = (result.distance / end) * width;
+    let level = right.findIndex((edge) => edge <= x);
+    if (level === -1) level = right.length;
+    right[level] = x + dot;
+    return { result, level };
   });
+  return { ...lane, dots, height: Math.max(40, right.length * dot + 6) };
 }
 
-function StripPlot({ lanes, cutoff, size }: { lanes: Lane[]; cutoff: number; size: number }) {
+function StripPlot({
+  lanes,
+  cutoff,
+  maxCutoff,
+}: {
+  lanes: Lane[];
+  cutoff: number;
+  maxCutoff?: number;
+}) {
   const [hovered, setHovered] = useState<Found | null>(null);
-  const furthest = Math.max(cutoff, ...lanes.flatMap((lane) => lane.all.map((r) => r.distance)));
+  const plot = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(300);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(plot.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  const furthest = Math.max(maxCutoff ?? 0, ...lanes.flatMap((lane) => lane.all.map((r) => r.distance)));
   const step = [5, 10, 20, 25, 50, 100].find((s) => furthest / s <= 8) ?? 100;
-  const end = Math.min(Math.ceil((furthest + 1) / step) * step, Math.ceil(size / step) * step);
+  const end = Math.max(step, Math.ceil(furthest / step) * step);
   const at = (v: number) => `${(v / end) * 100}%`;
-  const ticks = Array.from({ length: Math.floor(end / step) + 1 }, (_, i) => i * step);
+  const ticks = Array.from({ length: end / step + 1 }, (_, i) => i * step);
+  const dot = width < 400 ? 7 : 10;
+  const rows = lanes.map((lane) => stack(lane, end, width, dot));
 
   return (
-    <div className="grid grid-cols-[120px_1fr] gap-x-4">
+    <div className="grid grid-cols-[76px_1fr] gap-x-2 sm:grid-cols-[108px_1fr]">
       <div>
-        {lanes.map((lane) => (
-          <div
-            key={lane.relation}
-            className="flex flex-col justify-center"
-            style={{ height: LANE_HEIGHT }}
-          >
+        {rows.map((lane) => (
+          <div key={lane.relation} className="flex flex-col justify-center" style={{ height: lane.height }}>
             <span className="text-xs text-zinc-200">{lane.label}</span>
-            <span className="text-[11px] text-zinc-400 tabular-nums">
-              {lane.matched} of {lane.all.length} matched
+            <span className="text-xs tabular-nums text-zinc-400">
+              {lane.matched}/{lane.all.length} <span className="sr-only">matched</span>
             </span>
           </div>
         ))}
       </div>
-      <div className="relative mx-2">
-        {lanes.map((lane) => (
+      <div ref={plot} className="relative mx-2.5">
+        {maxCutoff !== undefined && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 bottom-5 left-0 border-r-2 border-amber-400 bg-amber-400/5"
+            style={{ width: at(cutoff) }}
+          />
+        )}
+        {rows.map((lane) => (
           <div
             key={lane.relation}
             className="relative border-b border-zinc-800"
-            style={{ height: LANE_HEIGHT }}
+            style={{ height: lane.height }}
           >
-            {stack(lane, end).map(({ result, level }) => {
+            {lane.dots.map(({ result, level }) => {
               const matches = result.distance <= cutoff;
+              const falseMatch = matches && isWrong(result, matches);
               return (
                 <button
                   key={result.id}
                   type="button"
-                  aria-label={`${result.title}, ${result.note}, distance ${result.distance}`}
+                  aria-label={`Compare ${result.title}, ${result.note}, distance ${result.distance}`}
                   onClick={result.open}
                   onPointerEnter={() => setHovered(result)}
                   onPointerLeave={() => setHovered(null)}
                   onFocus={() => setHovered(result)}
                   onBlur={() => setHovered(null)}
-                  className="absolute -translate-x-1/2 p-px"
-                  style={{
-                    width: DOT,
-                    height: DOT,
-                    left: at(result.distance),
-                    bottom: 2 + level * DOT,
-                  }}
+                  className="absolute -translate-x-1/2 cursor-pointer p-px hover:z-10 hover:scale-150"
+                  style={{ width: dot, height: dot, left: at(result.distance), bottom: 2 + level * dot }}
                 >
                   <span
-                    className={`block w-full h-full rounded-full ${
-                      !matches ? "bg-zinc-500" : isWrong(result, matches) ? "bg-bad" : "bg-good"
+                    className={`block size-full ring-1 ring-zinc-950 ${
+                      falseMatch ? "rotate-45 bg-bad" : matches ? "rounded-full bg-good" : "rounded-full bg-zinc-500"
                     }`}
                   />
                 </button>
@@ -249,16 +276,11 @@ function StripPlot({ lanes, cutoff, size }: { lanes: Lane[]; cutoff: number; siz
             })}
           </div>
         ))}
-        <div
-          aria-hidden="true"
-          className="absolute top-0 w-0.5 -translate-x-1/2 bg-amber-400 pointer-events-none"
-          style={{ left: at(cutoff), height: lanes.length * LANE_HEIGHT }}
-        />
         <div className="relative h-5">
           {ticks.map((tick) => (
             <span
               key={tick}
-              className="absolute top-1 -translate-x-1/2 text-[10px] font-mono tabular-nums text-zinc-500"
+              className="absolute top-1 -translate-x-1/2 font-mono text-[11px] text-zinc-400"
               style={{ left: at(tick) }}
             >
               {tick}
@@ -267,19 +289,15 @@ function StripPlot({ lanes, cutoff, size }: { lanes: Lane[]; cutoff: number; siz
         </div>
         {hovered && (
           <div
-            className="absolute z-20 top-full mt-1 flex items-center gap-2 p-1.5 pr-3 rounded-md bg-zinc-900 border border-zinc-700 shadow-xl pointer-events-none w-max"
-            style={
-              hovered.distance / end > 0.6
-                ? { right: `calc(100% - ${at(hovered.distance)})` }
-                : { left: at(hovered.distance) }
-            }
+            className="pointer-events-none absolute top-full z-20 mt-1 flex w-52 max-w-full items-center gap-2 rounded-md border border-zinc-700 bg-zinc-900 p-1.5 shadow-xl"
+            style={{ left: `clamp(0px, calc(${at(hovered.distance)} - 6.5rem), 100% - 13rem)` }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={hovered.url} alt="" className="w-12 h-12 object-cover rounded-[3px]" />
+            <img src={hovered.url} alt="" className="size-12 object-contain" />
             <span className="text-xs text-zinc-200">
               <span className="block">{hovered.title}</span>
               <span className="block text-zinc-400">{hovered.note}</span>
-              <span className="block font-mono tabular-nums">{hovered.distance}</span>
+              <span className="block tabular-nums">Distance {hovered.distance}</span>
             </span>
           </div>
         )}
@@ -294,7 +312,7 @@ function Results({ title, results, matches }: { title: string; results: Found[];
       <h2 className="mb-1.5 text-sm font-semibold text-zinc-100">
         {title} <span className="font-normal text-zinc-400 tabular-nums">{results.length}</span>
       </h2>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(124px,1fr))] gap-2">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-1.5">
         {results.map((result) => {
           const wrong = isWrong(result, matches);
           return (
@@ -302,29 +320,26 @@ function Results({ title, results, matches }: { title: string; results: Found[];
               <button
                 type="button"
                 onClick={result.open}
-                className={`w-full rounded-md overflow-hidden border text-left bg-zinc-900 ${
-                  wrong ? "border-bad" : "border-zinc-800 hover:border-zinc-500"
+                title={`${result.title}, ${result.note}, distance ${result.distance}`}
+                className={`w-full cursor-pointer overflow-hidden rounded-md border bg-zinc-900 text-left hover:border-zinc-300 ${
+                  wrong ? "border-bad" : "border-zinc-800"
                 }`}
               >
                 <span className="relative block">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={result.url}
-                    alt=""
-                    className="w-full aspect-[4/3] object-contain bg-zinc-950"
-                  />
+                  <img src={result.url} alt="" className="h-20 w-full bg-zinc-950 object-contain" />
                   {wrong && (
-                    <span className="absolute top-1 left-1 px-1.5 rounded-[3px] bg-bad text-[11px] font-medium text-zinc-950">
-                      {matches ? "Wrong" : "Missed"}
+                    <span className="absolute top-1 left-1 rounded-[3px] bg-bad px-1 text-[11px] font-medium text-zinc-950">
+                      {matches ? "False match" : "Missed"}
                     </span>
                   )}
-                </span>
-                <span className="flex items-start justify-between gap-1 px-1.5 py-1 text-[11px] leading-tight">
-                  <span className="min-w-0">
-                    <span className="block truncate text-zinc-200">{result.title}</span>
-                    <span className="block truncate text-zinc-400">{result.note}</span>
+                  <span className="absolute bottom-0 right-0 rounded-tl bg-black/80 px-1 font-mono text-xs text-zinc-100">
+                    <span className="sr-only">Distance </span>{result.distance}
                   </span>
-                  <span className="font-mono tabular-nums text-zinc-200">{result.distance}</span>
+                </span>
+                <span className="block px-1.5 py-1 text-[11px] leading-tight">
+                  <span className="block truncate text-zinc-200">{result.title}</span>
+                  <span className="block truncate text-zinc-400">{result.note}</span>
                 </span>
               </button>
             </li>
