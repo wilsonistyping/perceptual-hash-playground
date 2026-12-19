@@ -38,7 +38,7 @@ export function MethodInfo({ algorithm }: { algorithm: Algorithm }) {
           id={id}
           role="tooltip"
           style={{ width: "min(280px, 100vw - 48px)" }}
-          className="absolute z-30 top-full right-0 p-3 rounded-md bg-zinc-900 border border-zinc-700 shadow-xl text-[13px] leading-snug text-left font-normal text-zinc-200"
+          className="pointer-events-none absolute z-30 top-full right-0 p-3 rounded-md bg-zinc-900 border border-zinc-700 shadow-xl text-[13px] leading-snug text-left font-normal text-zinc-200"
         >
           <span className="block">{algorithm.method}</span>
           <span className="block mt-1.5 text-zinc-400">{algorithm.weakness}</span>
