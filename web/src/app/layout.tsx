@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Perceptual Hash Playground",
-  description: "Compare how six hashing methods recognize altered copies of a picture.",
+  description: "Compare how seven hashing methods recognize altered copies of a picture.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

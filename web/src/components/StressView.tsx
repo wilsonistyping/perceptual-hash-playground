@@ -3,6 +3,8 @@
 import { ALGORITHMS, type AlgorithmId, type Cutoffs } from "@/lib/algorithms";
 import { REPOSTS, type Edit } from "@/lib/edits";
 import { WORKS, type Distances, type Relation, type Repost } from "@/lib/library";
+import { useModel } from "@/lib/model";
+import { ModelLoader } from "./ModelLoader";
 
 interface StressViewProps {
   cutoffs: Cutoffs;
@@ -13,7 +15,7 @@ interface StressViewProps {
   onOpen: (edit: Edit, algorithm: AlgorithmId) => void;
 }
 
-const GRID = "grid grid-cols-[minmax(190px,1.4fr)_repeat(6,minmax(84px,1fr))] gap-[2px]";
+const GRID = "grid grid-cols-[minmax(190px,1.4fr)_repeat(7,minmax(84px,1fr))] gap-[2px]";
 const FOUND = "#2370cd";
 const MISTAKE = "#e76624";
 
@@ -61,6 +63,7 @@ function Cell({ label, distances, cutoff, hue, onClick }: CellProps) {
 }
 
 export function StressView({ cutoffs, byRepost, done, pairs, reposts, onOpen }: StressViewProps) {
+  const modelReady = useModel().status === "ready";
   const pairRow = (label: string, relation: Relation, hue: string) => (
     <div className={GRID}>
       <div className="h-9 flex items-center pl-11 text-xs text-zinc-200">{label}</div>
@@ -78,15 +81,19 @@ export function StressView({ cutoffs, byRepost, done, pairs, reposts, onOpen }: 
 
   return (
     <section className="rounded-md bg-zinc-950 border border-zinc-800/90 p-3 overflow-x-auto">
-      <div className="min-w-[760px]">
+      <div className="min-w-[850px]">
         <div className={`${GRID} mb-1.5`}>
           <h2 className="self-end text-sm font-semibold text-zinc-100">Copies recognized</h2>
           {ALGORITHMS.map((algorithm) => (
             <div key={algorithm.id} className="px-2.5">
               <div className="text-xs font-medium text-zinc-100">{algorithm.name}</div>
-              <div className="text-[11px] text-zinc-400 tabular-nums">
-                {algorithm.cutoff ? `Cutoff ${cutoffs[algorithm.id]}` : "Identical files"}
-              </div>
+              {algorithm.kind === "learned" && !modelReady ? (
+                <ModelLoader compact />
+              ) : (
+                <div className="text-[11px] text-zinc-400 tabular-nums">
+                  {algorithm.cutoff ? `Cutoff ${cutoffs[algorithm.id]}` : "Identical files"}
+                </div>
+              )}
             </div>
           ))}
         </div>

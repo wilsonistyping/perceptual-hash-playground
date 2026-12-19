@@ -13,6 +13,9 @@
 # testing
 /coverage
 
+# DINOHash's model, fetched by scripts/assets.mjs
+/public/models/
+
 # next.js
 /.next/
 /out/

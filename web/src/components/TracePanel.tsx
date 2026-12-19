@@ -1,15 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { bestOrientation, distance, type Algorithm, type GridAlgorithm } from "@/lib/algorithms";
+import {
+  bestOrientation,
+  columnsOf,
+  distance,
+  type Algorithm,
+  type GridAlgorithm,
+  type LearnedAlgorithm,
+} from "@/lib/algorithms";
 import {
   explainAnswer,
   explainBits,
+  explainCount,
   explainRange,
   tellingAnswer,
 } from "@/lib/explain";
 import { bitsToHex, type BitHash } from "@/lib/hash/bits";
+import { DINO_SIDE } from "@/lib/hash/dino";
+import type { LearnedHash } from "@/lib/model";
 import { createCanvas, type Picture } from "@/lib/picture";
+import { ModelLoader } from "./ModelLoader";
 import { BIT_FLIPPED, BIT_OFF, BIT_ON, BIT_SAME, Pixels } from "./Pixels";
 
 const STAGE = 124;
@@ -19,6 +30,8 @@ interface TracePanelProps {
   algorithm: Algorithm;
   original: Picture;
   candidate: Picture;
+  /** DINOHash's answers for both pictures, once its model has given them. */
+  learned: { original: LearnedHash | null; candidate: LearnedHash | null };
   cutoff: number;
   range?: [number, number];
 }
@@ -32,6 +45,7 @@ export function TracePanel(props: TracePanelProps) {
       {(algorithm.kind === "areas" || algorithm.kind === "waves") && (
         <GridTrace {...props} algorithm={algorithm} />
       )}
+      {algorithm.kind === "learned" && <LearnedTrace {...props} algorithm={algorithm} />}
     </section>
   );
 }
@@ -296,9 +310,8 @@ function drawWave(across: number, down: number): HTMLCanvasElement {
   return canvas;
 }
 
-/** Blue below the median, orange above, on a log scale so faint waves still show. */
-function strengthColor(hash: BitHash, i: number, strongest: number): string {
-  const gap = hash.values[i] - hash.against[i];
+/** Blue below the line, orange above, on a log scale so faint answers still show. */
+function gapColor(gap: number, strongest: number): string {
   const amount = Math.log1p(Math.abs(gap)) / Math.log1p(strongest);
   return gap > 0
     ? `color-mix(in oklab, #383838, #e76624 ${Math.round(amount * 100)}%)`
@@ -358,7 +371,10 @@ function GridRow({
     [hash],
   );
   const paintStrength = useCallback(
-    (column: number, row: number) => strengthColor(hash, row * side + column, strongest),
+    (column: number, row: number) => {
+      const i = row * side + column;
+      return gapColor(hash.values[i] - hash.against[i], strongest);
+    },
     [hash, side, strongest],
   );
   const paintBits = useCallback(
@@ -388,6 +404,121 @@ function GridRow({
       {algorithm.kind === "waves" && (
         <Pixels {...answers} paint={paintStrength} label={`${label}, wave strength`} />
       )}
+      <Pixels {...answers} paint={paintBits} label={`${label}, fingerprint`} />
+      {label === "Original" ? (
+        <span className="row-span-2 self-center">
+          <Pixels {...answers} paint={paintChanged} label="Changed answers" />
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+function LearnedTrace({
+  algorithm,
+  original,
+  candidate,
+  learned,
+  range,
+}: TracePanelProps & { algorithm: LearnedAlgorithm }) {
+  const { original: a, candidate: b } = learned;
+  return (
+    <>
+      <Explanation algorithm={algorithm}>
+        {a && b ? (
+          <>
+            <p className="text-zinc-100">
+              {explainCount(algorithm, distance(algorithm, a.bits, b.bits))}
+            </p>
+            {range && <p>{explainRange(algorithm, range)}</p>}
+          </>
+        ) : (
+          <ModelLoader />
+        )}
+      </Explanation>
+      {a && b && (
+        <Stages
+          labels={[
+            "Picture",
+            `${DINO_SIDE}×${DINO_SIDE} squashed`,
+            "Feature scores",
+            "Fingerprint",
+            "Changed",
+          ]}
+        >
+          <LearnedRow label="Original" picture={original} hash={a} other={b} algorithm={algorithm} />
+          <LearnedRow label="Candidate" picture={candidate} hash={b} other={a} algorithm={algorithm} />
+        </Stages>
+      )}
+    </>
+  );
+}
+
+/** The square picture the model was given. */
+function ModelInput({ input, label }: { input: HTMLCanvasElement; label: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+    const side = Math.round(STAGE * (window.devicePixelRatio || 1));
+    canvas.width = side;
+    canvas.height = side;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(input, 0, 0, side, side);
+  }, [input]);
+  return (
+    <canvas
+      ref={ref}
+      role="img"
+      aria-label={label}
+      className="rounded-[3px]"
+      style={{ width: STAGE, height: STAGE }}
+    />
+  );
+}
+
+function LearnedRow({
+  label,
+  picture,
+  hash,
+  other,
+  algorithm,
+}: {
+  label: string;
+  picture: Picture;
+  hash: LearnedHash;
+  other: LearnedHash;
+  algorithm: LearnedAlgorithm;
+}) {
+  const columns = columnsOf(algorithm);
+  const strongest = useMemo(
+    () => hash.values.reduce((most, value) => Math.max(most, Math.abs(value)), 0),
+    [hash],
+  );
+  const paintScores = useCallback(
+    (column: number, row: number) => gapColor(hash.values[row * columns + column], strongest),
+    [hash, columns, strongest],
+  );
+  const paintBits = useCallback(
+    (column: number, row: number) => (hash.bits[row * columns + column] ? BIT_ON : BIT_OFF),
+    [hash, columns],
+  );
+  const paintChanged = useCallback(
+    (column: number, row: number) => {
+      const i = row * columns + column;
+      return hash.bits[i] === other.bits[i] ? BIT_SAME : BIT_FLIPPED;
+    },
+    [hash, other, columns],
+  );
+
+  const answers = { columns, rows: algorithm.size / columns, size: STAGE, ruled: true };
+  return (
+    <>
+      <RowLabel>{label}</RowLabel>
+      <Thumbnail picture={picture} alt={`${label}: ${picture.name}`} />
+      <ModelInput input={hash.input} label={`${label}, squashed`} />
+      <Pixels {...answers} paint={paintScores} label={`${label}, feature scores`} />
       <Pixels {...answers} paint={paintBits} label={`${label}, fingerprint`} />
       {label === "Original" ? (
         <span className="row-span-2 self-center">

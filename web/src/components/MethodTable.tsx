@@ -3,13 +3,15 @@
 import { useCallback } from "react";
 import {
   ALGORITHMS,
-  distance,
+  between,
+  columnsOf,
   type Algorithm,
   type AlgorithmId,
   type Cutoffs,
   type Fingerprints,
 } from "@/lib/algorithms";
 import type { Relation } from "@/lib/library";
+import { ModelLoader } from "./ModelLoader";
 import { BIT_FLIPPED, BIT_OFF, BIT_ON, BIT_SAME, Pixels } from "./Pixels";
 import { Verdict } from "./Verdict";
 
@@ -29,8 +31,8 @@ interface MethodTableProps {
 const GRID =
   "grid grid-cols-[226px_44px_44px_44px_minmax(140px,1fr)_72px_88px] gap-x-4 items-center px-3";
 
-function headline(matched: number, relation: Relation | null): string {
-  const methods = `${matched} of ${ALGORITHMS.length} methods`;
+function headline(matched: number, compared: number, relation: Relation | null): string {
+  const methods = `${matched} of ${compared} methods`;
   if (relation === "copy") return `${methods} recognize the copy`;
   if (relation === null) return `${methods} call these the same picture`;
   if (matched === 0) return "Every method tells these apart";
@@ -38,13 +40,21 @@ function headline(matched: number, relation: Relation | null): string {
 }
 
 function Print({ algorithm, value }: { algorithm: Algorithm; value: Uint8Array }) {
-  const side = Math.sqrt(value.length);
+  const columns = columnsOf(algorithm);
   const paint = useCallback(
-    (x: number, y: number) => (value[y * side + x] ? BIT_ON : BIT_OFF),
-    [value, side],
+    (x: number, y: number) => (value[y * columns + x] ? BIT_ON : BIT_OFF),
+    [value, columns],
   );
   if (algorithm.kind === "color") return <Swatch color={value} />;
-  return <Pixels columns={side} rows={side} size={44} paint={paint} label="Fingerprint" />;
+  return (
+    <Pixels
+      columns={columns}
+      rows={value.length / columns}
+      size={44}
+      paint={paint}
+      label="Fingerprint"
+    />
+  );
 }
 
 function Swatch({ color }: { color: Uint8Array }) {
@@ -57,13 +67,13 @@ function Swatch({ color }: { color: Uint8Array }) {
 }
 
 function Changed({ algorithm, a, b }: { algorithm: Algorithm; a: Uint8Array; b: Uint8Array }) {
-  const side = Math.sqrt(a.length);
+  const columns = columnsOf(algorithm);
   const paint = useCallback(
     (x: number, y: number) => {
-      const i = y * side + x;
+      const i = y * columns + x;
       return a[i] === b[i] ? BIT_SAME : BIT_FLIPPED;
     },
-    [a, b, side],
+    [a, b, columns],
   );
   if (algorithm.kind === "color") {
     return (
@@ -75,7 +85,15 @@ function Changed({ algorithm, a, b }: { algorithm: Algorithm; a: Uint8Array; b: 
       />
     );
   }
-  return <Pixels columns={side} rows={side} size={44} paint={paint} label="Changed bits" />;
+  return (
+    <Pixels
+      columns={columns}
+      rows={a.length / columns}
+      size={44}
+      paint={paint}
+      label="Changed bits"
+    />
+  );
 }
 
 function Scale({
@@ -121,18 +139,33 @@ export function MethodTable({
   onSelect,
 }: MethodTableProps) {
   const rows = ALGORITHMS.map((algorithm) => {
-    const a = original[algorithm.id];
-    const b = candidate[algorithm.id];
-    const value = distance(algorithm, a, b);
-    return { algorithm, a, b, value, matches: value <= cutoffs[algorithm.id] };
+    const value = between(algorithm, original, candidate);
+    return {
+      algorithm,
+      a: original[algorithm.id],
+      b: candidate[algorithm.id],
+      value,
+      matches: value !== null && value <= cutoffs[algorithm.id],
+    };
   });
-  const matched = rows.filter((row) => row.matches).length;
+  const compared = rows.filter((row) => row.value !== null);
+  const matched = compared.filter((row) => row.matches).length;
+  const rowClass = (id: AlgorithmId) =>
+    `${GRID} w-full py-1 border-t border-zinc-800/80 text-left transition-colors ${
+      selected === id ? "bg-zinc-800/70 shadow-[inset_2px_0_0_#fbbf24]" : "hover:bg-zinc-900"
+    }`;
+  const name = (algorithm: Algorithm) => (
+    <span className="min-w-0">
+      <span className="block text-sm font-medium text-zinc-100">{algorithm.name}</span>
+      <span className="block text-[11px] leading-tight text-zinc-400">{algorithm.reads}</span>
+    </span>
+  );
 
   return (
     <section className="rounded-md bg-zinc-950 border border-zinc-800/90 overflow-x-auto">
       <div className="min-w-[720px]">
         <h2 aria-live="polite" className="px-3 pt-2.5 pb-2 text-base font-semibold text-zinc-100">
-          {headline(matched, relation)}
+          {headline(matched, compared.length, relation)}
         </h2>
         <div className={`${GRID} pb-1.5 text-[11px] text-zinc-400`}>
           <span>Method</span>
@@ -152,41 +185,51 @@ export function MethodTable({
           <span className="text-right">Distance</span>
           <span />
         </div>
-        {rows.map(({ algorithm, a, b, value, matches }) => (
-          <button
-            key={algorithm.id}
-            type="button"
-            aria-pressed={selected === algorithm.id}
-            onClick={() => onSelect(algorithm.id)}
-            className={`${GRID} w-full py-1 border-t border-zinc-800/80 text-left transition-colors ${
-              selected === algorithm.id
-                ? "bg-zinc-800/70 shadow-[inset_2px_0_0_#fbbf24]"
-                : "hover:bg-zinc-900"
-            }`}
-          >
-            <span className="min-w-0">
-              <span className="block text-sm font-medium text-zinc-100">{algorithm.name}</span>
-              <span className="block text-[11px] leading-tight text-zinc-400">{algorithm.reads}</span>
-            </span>
-            <Print algorithm={algorithm} value={a} />
-            <Print algorithm={algorithm} value={b} />
-            <Changed algorithm={algorithm} a={a} b={b} />
-            <Scale
-              algorithm={algorithm}
-              value={value}
-              cutoff={cutoffs[algorithm.id]}
-              range={ranges[algorithm.id]}
-            />
-            <span className="text-right font-mono tabular-nums text-sm text-zinc-100">
-              {value}
-              <span className="text-[11px] text-zinc-500"> / {algorithm.size}</span>
-            </span>
-            <Verdict
-              matches={matches}
-              wrong={relation !== null && matches !== (relation === "copy")}
-            />
-          </button>
-        ))}
+        {rows.map(({ algorithm, a, b, value, matches }) =>
+          a && b && value !== null ? (
+            <button
+              key={algorithm.id}
+              type="button"
+              aria-pressed={selected === algorithm.id}
+              onClick={() => onSelect(algorithm.id)}
+              className={rowClass(algorithm.id)}
+            >
+              {name(algorithm)}
+              <Print algorithm={algorithm} value={a} />
+              <Print algorithm={algorithm} value={b} />
+              <Changed algorithm={algorithm} a={a} b={b} />
+              <Scale
+                algorithm={algorithm}
+                value={value}
+                cutoff={cutoffs[algorithm.id]}
+                range={ranges[algorithm.id]}
+              />
+              <span className="text-right font-mono tabular-nums text-sm text-zinc-100">
+                {value}
+                <span className="text-[11px] text-zinc-500"> / {algorithm.size}</span>
+              </span>
+              <Verdict
+                matches={matches}
+                wrong={relation !== null && matches !== (relation === "copy")}
+              />
+            </button>
+          ) : (
+            // No fingerprint yet: the model's download button can't sit inside a row button.
+            <div key={algorithm.id} className={rowClass(algorithm.id)}>
+              <button
+                type="button"
+                aria-pressed={selected === algorithm.id}
+                onClick={() => onSelect(algorithm.id)}
+                className="text-left"
+              >
+                {name(algorithm)}
+              </button>
+              <span className="col-span-6 min-h-11 flex items-center">
+                <ModelLoader />
+              </span>
+            </div>
+          ),
+        )}
       </div>
     </section>
   );

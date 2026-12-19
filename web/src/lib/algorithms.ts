@@ -7,9 +7,10 @@ import {
   type BitHash,
 } from "./hash/bits";
 import { otherOrientations, type Gray, type Orientation } from "./hash/raster";
+import { dinoHash, modelReady } from "./model";
 import type { Picture } from "./picture";
 
-export type AlgorithmId = "sha256" | "color" | "ahash" | "dhash" | "phash" | "pdq";
+export type AlgorithmId = "sha256" | "color" | "ahash" | "dhash" | "phash" | "pdq" | "dinohash";
 
 interface Base {
   id: AlgorithmId;
@@ -45,8 +46,13 @@ export interface WaveAlgorithm extends Base {
   firstWave: 0 | 1;
   hash: (image: Gray) => BitHash;
 }
+/** Each bit belongs to a feature a neural network learned. Needs the model loaded. */
+export interface LearnedAlgorithm extends Base {
+  kind: "learned";
+  id: "dinohash";
+}
 export type GridAlgorithm = AreaAlgorithm | WaveAlgorithm;
-export type Algorithm = FileAlgorithm | ColorAlgorithm | GridAlgorithm;
+export type Algorithm = FileAlgorithm | ColorAlgorithm | GridAlgorithm | LearnedAlgorithm;
 
 const BITS_64 = { max: 32, step: 1, labels: [0, 8, 16, 24, 32] };
 
@@ -131,6 +137,19 @@ export const ALGORITHMS: Algorithm[] = [
     cutoff: { max: 64, step: 1, labels: [0, 16, 31, 48, 64] },
     hash: pdqHash,
   },
+  {
+    id: "dinohash",
+    kind: "learned",
+    name: "DINOHash",
+    reads: "96 features a neural network learned",
+    method:
+      "Runs the picture through DINOv2, a neural network, which scores 96 features of what it shows. Each bit says whether a score is above zero. Published in 2025 and trained to hold steady through crops and edits.",
+    weakness: "different pictures of the same subject",
+    size: 96,
+    // Unrelated library pictures start at 24.
+    defaultCutoff: 20,
+    cutoff: { max: 48, step: 1, labels: [0, 12, 24, 36, 48] },
+  },
 ];
 
 export const algorithmById = Object.fromEntries(
@@ -143,24 +162,50 @@ export const DEFAULT_CUTOFFS = Object.fromEntries(
   ALGORITHMS.map((algorithm) => [algorithm.id, algorithm.defaultCutoff]),
 ) as Cutoffs;
 
-/** A picture's compact form under every algorithm: bits, or an average color. */
-export type Fingerprints = Record<AlgorithmId, Uint8Array>;
+type LearnedId = LearnedAlgorithm["id"];
+type MathPrints = Record<Exclude<AlgorithmId, LearnedId>, Uint8Array>;
 
-export function fingerprint(picture: Picture): Fingerprints {
+/**
+ * A picture's compact form under every algorithm: bits, or an average color.
+ * The learned one is missing until its model is loaded.
+ */
+export type Fingerprints = MathPrints & Record<LearnedId, Uint8Array | null>;
+
+/** The fingerprints that are plain arithmetic, ready at once. */
+export function mathPrints(picture: Picture): MathPrints {
   return Object.fromEntries(
-    ALGORITHMS.map((algorithm) => {
-      if (algorithm.kind === "file") return [algorithm.id, picture.digest];
-      if (algorithm.kind === "color") return [algorithm.id, Uint8Array.from(picture.averageColor)];
-      return [algorithm.id, algorithm.hash(picture.gray).bits];
+    ALGORITHMS.flatMap((algorithm) => {
+      if (algorithm.kind === "learned") return [];
+      if (algorithm.kind === "file") return [[algorithm.id, picture.digest]];
+      if (algorithm.kind === "color") return [[algorithm.id, Uint8Array.from(picture.averageColor)]];
+      return [[algorithm.id, algorithm.hash(picture.gray).bits]];
     }),
-  ) as Fingerprints;
+  ) as MathPrints;
 }
+
+export async function fingerprint(picture: Picture): Promise<Fingerprints> {
+  return {
+    ...mathPrints(picture),
+    dinohash: modelReady() ? (await dinoHash(picture.canvas)).bits : null,
+  };
+}
+
+/** How many columns a fingerprint's bits are drawn in. */
+export const columnsOf = (algorithm: Algorithm) =>
+  algorithm.kind === "learned" ? 12 : Math.sqrt(algorithm.size);
 
 export function distance(algorithm: Algorithm, a: Uint8Array, b: Uint8Array): number {
   if (algorithm.kind === "color") {
     return Math.round(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
   }
   return differing(a, b);
+}
+
+/** The distance between two pictures, once both have this algorithm's fingerprint. */
+export function between(algorithm: Algorithm, a: Fingerprints, b: Fingerprints): number | null {
+  const x = a[algorithm.id];
+  const y = b[algorithm.id];
+  return x && y ? distance(algorithm, x, y) : null;
 }
 
 /** The turned or flipped version of `candidate` closest to `original`. */

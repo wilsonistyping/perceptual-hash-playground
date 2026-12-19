@@ -1,4 +1,4 @@
-import { ALGORITHMS, distance, fingerprint, type AlgorithmId, type Fingerprints } from "./algorithms";
+import { ALGORITHMS, between, fingerprint, type AlgorithmId, type Fingerprints } from "./algorithms";
 import { applyEdit, REPOSTS } from "./edits";
 import entries from "./library.json";
 import { loadPicture, type Picture } from "./picture";
@@ -38,6 +38,14 @@ export type Distances = Record<AlgorithmId, number[]>;
 export const emptyDistances = () =>
   Object.fromEntries(ALGORITHMS.map(({ id }) => [id, [] as number[]])) as Distances;
 
+/** Adds the distance between two pictures under every algorithm that has hashed both. */
+function record(distances: Distances, a: Fingerprints, b: Fingerprints) {
+  for (const algorithm of ALGORITHMS) {
+    const value = between(algorithm, a, b);
+    if (value !== null) distances[algorithm.id].push(value);
+  }
+}
+
 /** Distance between every pair of library pictures, grouped by how they relate. */
 export function pairDistances(library: Hashed[]): Record<Relation, Distances> {
   const groups = {
@@ -47,12 +55,7 @@ export function pairDistances(library: Hashed[]): Record<Relation, Distances> {
   };
   library.forEach((a, i) => {
     for (const b of library.slice(i + 1)) {
-      const group = groups[relation(a.entry, b.entry)];
-      for (const algorithm of ALGORITHMS) {
-        group[algorithm.id].push(
-          distance(algorithm, a.prints[algorithm.id], b.prints[algorithm.id]),
-        );
-      }
+      record(groups[relation(a.entry, b.entry)], a.prints, b.prints);
     }
   });
   return groups;
@@ -72,7 +75,7 @@ export async function hashLibrary(isStale: () => boolean): Promise<Hashed[]> {
   const hashed: Hashed[] = [];
   for (const [i, picture] of pictures.entries()) {
     if (isStale()) break;
-    hashed.push({ entry: LIBRARY[i], prints: fingerprint(picture) });
+    hashed.push({ entry: LIBRARY[i], prints: await fingerprint(picture) });
     URL.revokeObjectURL(picture.url);
     await pause();
   }
@@ -91,29 +94,50 @@ export async function makeReposts(original: Picture, isStale = () => false): Pro
   for (const { id, label, edit } of REPOSTS) {
     if (isStale()) break;
     const picture = await applyEdit(original, edit);
-    reposts.push({ id, label, picture, prints: fingerprint(picture) });
+    reposts.push({ id, label, picture, prints: await fingerprint(picture) });
     await pause();
   }
   return reposts;
 }
 
+export type StressResults = Record<string, Distances>;
+
 /** Distances from every work to its edited copies, one work at a time. */
 export async function runStressTest(
-  onProgress: (done: number, byRepost: Record<string, Distances>) => void,
+  isStale: () => boolean,
+  onProgress: (done: number, byRepost: StressResults) => void,
 ) {
-  const byRepost = Object.fromEntries(REPOSTS.map(({ id }) => [id, emptyDistances()]));
+  const byRepost: StressResults = Object.fromEntries(
+    REPOSTS.map(({ id }) => [id, emptyDistances()]),
+  );
   for (const [i, entry] of WORKS.entries()) {
     const original = await loadEntry(entry);
-    const prints = fingerprint(original);
-    for (const repost of await makeReposts(original)) {
-      for (const algorithm of ALGORITHMS) {
-        byRepost[repost.id][algorithm.id].push(
-          distance(algorithm, prints[algorithm.id], repost.prints[algorithm.id]),
-        );
-      }
+    const prints = await fingerprint(original);
+    for (const repost of await makeReposts(original, isStale)) {
+      record(byRepost[repost.id], prints, repost.prints);
       URL.revokeObjectURL(repost.picture.url);
     }
     URL.revokeObjectURL(original.url);
-    onProgress(i + 1, { ...byRepost });
+    if (isStale()) return;
+    onProgress(i + 1, structuredClone(byRepost));
   }
+}
+
+/**
+ * A rerun's results laid over the last run's. Each column keeps whichever run has tested
+ * more pictures, so finished columns stay put while a newly loaded method fills in.
+ */
+export function mergeStress(last: StressResults | null, next: StressResults): StressResults {
+  if (!last) return next;
+  return Object.fromEntries(
+    Object.entries(next).map(([repost, distances]) => [
+      repost,
+      Object.fromEntries(
+        ALGORITHMS.map(({ id }) => [
+          id,
+          distances[id].length >= last[repost][id].length ? distances[id] : last[repost][id],
+        ]),
+      ) as Distances,
+    ]),
+  );
 }
