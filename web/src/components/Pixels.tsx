@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 
 type Paint = (x: number, y: number) => string | null;
 
@@ -87,7 +87,7 @@ export function gridEvents(
   onSelect: (index: number) => void,
 ) {
   const positions = columns - span + 1;
-  function handlePointer(event: PointerEvent<HTMLCanvasElement>) {
+  function handlePointer(event: MouseEvent<HTMLCanvasElement>) {
     const box = event.currentTarget.getBoundingClientRect();
     const x = Math.floor(((event.clientX - box.left) / box.width) * columns);
     const y = Math.floor(((event.clientY - box.top) / box.height) * rows);
@@ -106,8 +106,11 @@ export function gridEvents(
 
   return {
     tabIndex: 0,
-    onPointerMove: handlePointer,
-    onPointerDown: handlePointer,
+    // A finger selects by tapping, so scrolling across a grid leaves the selection alone.
+    onPointerMove: (event: PointerEvent<HTMLCanvasElement>) => {
+      if (event.pointerType === "mouse") handlePointer(event);
+    },
+    onClick: handlePointer,
     onKeyDown: handleKey,
   };
 }
