@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HelpCircle, SlidersHorizontal, ChevronDown } from "lucide-react";
 import {
   ALGORITHMS,
   algorithmById,
-  between,
   DEFAULT_CUTOFFS,
-  mathPrints,
+  distance,
+  fingerprint,
   type AlgorithmId,
   type Cutoffs,
 } from "@/lib/algorithms";
@@ -17,17 +17,15 @@ import {
   LIBRARY,
   loadEntry,
   makeReposts,
-  mergeStress,
   pairDistances,
   runStressTest,
   usualRange,
+  type Distances,
   type Hashed,
   type LibraryEntry,
   type Ranges,
   type Repost,
-  type StressResults,
 } from "@/lib/library";
-import { useLearned, useModel } from "@/lib/model";
 import { loadPicture, type Picture } from "@/lib/picture";
 import { CutoffSlider } from "./CutoffSlider";
 import { EditControls } from "./EditControls";
@@ -65,18 +63,14 @@ export function Playground() {
   const [cutoffs, setCutoffs] = useState<Cutoffs>(DEFAULT_CUTOFFS);
   const [library, setLibrary] = useState<Hashed[]>([]);
   const [reposts, setReposts] = useState<Repost[]>([]);
-  const [stressOpened, setStressOpened] = useState(false);
   const [stress, setStress] = useState<{
     done: number;
-    /** Whether this run had DINOHash's model; a run without it starts over once it loads. */
-    withModel: boolean;
-    byRepost: StressResults;
+    byRepost: Record<string, Distances>;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
-  // Everything hashed in bulk is hashed again once DINOHash's model arrives.
-  const modelReady = useModel().status === "ready";
+  const stressStarted = useRef(false);
 
   const choose = useCallback(
     async (load: Promise<Picture>, entry: LibraryEntry | null, place: (chosen: Chosen) => void) => {
@@ -95,18 +89,8 @@ export function Playground() {
     loadEntry(LIBRARY[0])
       .then((picture) => {
         if (!stale) setOriginal({ picture, entry: LIBRARY[0] });
+        return hashLibrary(() => stale);
       })
-      .catch((problem) => {
-        if (!stale) setError(messageFrom(problem));
-      });
-    return () => {
-      stale = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let stale = false;
-    hashLibrary(() => stale)
       .then((hashed) => {
         if (!stale) setLibrary(hashed);
       })
@@ -116,7 +100,7 @@ export function Playground() {
     return () => {
       stale = true;
     };
-  }, [modelReady]);
+  }, []);
 
   useEffect(() => {
     if (!original) return;
@@ -152,32 +136,19 @@ export function Playground() {
     return () => {
       stale = true;
     };
-  }, [original, needsReposts, modelReady]);
-
-  useEffect(() => {
-    if (!stressOpened) return;
-    let stale = false;
-    runStressTest(
-      () => stale,
-      (done, byRepost) =>
-        setStress((last) => ({
-          done,
-          withModel: modelReady,
-          byRepost: mergeStress(last?.byRepost ?? null, byRepost),
-        })),
-    ).catch((problem) => {
-      if (!stale) setError(messageFrom(problem));
-    });
-    return () => {
-      stale = true;
-    };
-  }, [stressOpened, modelReady]);
+  }, [original, needsReposts]);
 
   function changeView(next: View) {
     setView(next);
     setEditing(false);
     setError(null);
-    if (next === "stress") setStressOpened(true);
+    if (next === "stress" && !stressStarted.current) {
+      stressStarted.current = true;
+      runStressTest((done, byRepost) => setStress({ done, byRepost })).catch((problem) => {
+        stressStarted.current = false;
+        setError(messageFrom(problem));
+      });
+    }
   }
 
   function changeSource(next: Source) {
@@ -206,29 +177,14 @@ export function Playground() {
   const ranges = useMemo<Ranges>(
     () =>
       pairs
-        ? Object.fromEntries(
-            ALGORITHMS.filter(({ id }) => pairs.unrelated[id].length > 0).map(({ id }) => [
-              id,
-              usualRange(pairs.unrelated[id]),
-            ]),
-          )
+        ? Object.fromEntries(ALGORITHMS.map(({ id }) => [id, usualRange(pairs.unrelated[id])]))
         : {},
     [pairs],
   );
 
   const candidate = source === "edit" ? edited : (other?.picture ?? null);
-  const learned = {
-    original: useLearned(original?.picture ?? null),
-    candidate: useLearned(candidate),
-  };
-  const originalPrints = useMemo(
-    () => original && { ...mathPrints(original.picture), dinohash: learned.original?.bits ?? null },
-    [original, learned.original],
-  );
-  const candidatePrints = useMemo(
-    () => candidate && { ...mathPrints(candidate), dinohash: learned.candidate?.bits ?? null },
-    [candidate, learned.candidate],
-  );
+  const originalPrints = useMemo(() => original && fingerprint(original.picture), [original]);
+  const candidatePrints = useMemo(() => candidate && fingerprint(candidate), [candidate]);
 
   return (
     <div className="flex-1 flex flex-col">
@@ -402,8 +358,11 @@ export function Playground() {
               algorithm={algorithmById[algorithmId]}
               original={original.picture}
               candidate={candidate}
-              learned={learned}
-              value={between(algorithmById[algorithmId], originalPrints, candidatePrints)}
+              value={distance(
+                algorithmById[algorithmId],
+                originalPrints[algorithmId],
+                candidatePrints[algorithmId],
+              )}
               cutoff={cutoffs[algorithmId]}
               range={ranges[algorithmId]}
             />
@@ -424,7 +383,7 @@ export function Playground() {
             <StressView
               cutoffs={cutoffs}
               byRepost={stress?.byRepost ?? null}
-              done={stress?.withModel === modelReady ? stress.done : 0}
+              done={stress?.done ?? 0}
               pairs={pairs}
               reposts={reposts}
               onOpen={(next, algorithm) => {

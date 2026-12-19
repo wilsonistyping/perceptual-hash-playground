@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import {
   ALGORITHMS,
   algorithmById,
-  between,
+  distance,
   type AlgorithmId,
   type Cutoffs,
   type Fingerprints,
@@ -18,10 +18,8 @@ import {
   type Relation,
   type Repost,
 } from "@/lib/library";
-import { useModel } from "@/lib/model";
 import { CutoffSlider } from "./CutoffSlider";
 import { MethodInfo } from "./MethodInfo";
-import { ModelLoader } from "./ModelLoader";
 
 interface SearchControlsProps {
   algorithmId: AlgorithmId;
@@ -116,7 +114,6 @@ export function SearchView({
   onOpenEdit,
 }: SearchViewProps) {
   const algorithm = algorithmById[algorithmId];
-  const needsModel = useModel().status !== "ready" && algorithm.kind === "learned";
 
   const results = useMemo<Found[]>(() => {
     const edited = reposts.map((repost) => ({
@@ -125,7 +122,7 @@ export function SearchView({
       note: "Edited copy",
       url: repost.picture.url,
       relation: "copy" as const,
-      distance: between(algorithm, original, repost.prints),
+      distance: distance(algorithm, original[algorithm.id], repost.prints[algorithm.id]),
       open: () => onOpenEdit(REPOSTS.find(({ id }) => id === repost.id)!.edit),
     }));
     const others = library
@@ -136,13 +133,10 @@ export function SearchView({
         note: hashed.entry.note,
         url: libraryUrl(hashed.entry),
         relation: entry ? relation(entry, hashed.entry) : ("unrelated" as const),
-        distance: between(algorithm, original, hashed.prints),
+        distance: distance(algorithm, original[algorithm.id], hashed.prints[algorithm.id]),
         open: () => onOpenEntry(hashed.entry),
       }));
-    // A picture the method hasn't hashed yet has no distance to rank it by.
-    return [...edited, ...others]
-      .filter((result): result is Found => result.distance !== null)
-      .sort((a, b) => a.distance - b.distance);
+    return [...edited, ...others].sort((a, b) => a.distance - b.distance);
   }, [algorithm, original, entry, library, reposts, onOpenEntry, onOpenEdit]);
 
   const matched = results.filter((result) => result.distance <= cutoff);
@@ -151,14 +145,6 @@ export function SearchView({
     const all = results.filter((result) => result.relation === lane.relation);
     return { ...lane, all, matched: all.filter((result) => result.distance <= cutoff).length };
   }).filter((lane) => lane.all.length > 0);
-
-  if (needsModel) {
-    return (
-      <section className="rounded-md bg-zinc-950 border border-zinc-800/90 p-3">
-        <ModelLoader />
-      </section>
-    );
-  }
 
   return (
     <div className="flex flex-col gap-3 min-w-0">

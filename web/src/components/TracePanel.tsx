@@ -9,13 +9,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { bestOrientation, columnsOf, type Algorithm, type GridAlgorithm } from "@/lib/algorithms";
+import { bestOrientation, type Algorithm, type GridAlgorithm } from "@/lib/algorithms";
 import { explainAnswer, tellingAnswer, whereChanged } from "@/lib/explain";
 import { bitsToHex, type BitHash } from "@/lib/hash/bits";
-import { DINO_SIDE } from "@/lib/hash/dino";
-import type { LearnedHash } from "@/lib/model";
 import { createCanvas, type Picture } from "@/lib/picture";
-import { ModelLoader } from "./ModelLoader";
 import { BIT_FLIPPED, BIT_OFF, BIT_ON, BIT_SAME, Pixels } from "./Pixels";
 import styles from "./TracePanel.module.css";
 
@@ -26,31 +23,22 @@ interface Pair {
 
 interface TracePanelProps extends Pair {
   algorithm: Algorithm;
-  learned: { original: LearnedHash | null; candidate: LearnedHash | null };
-  value: number | null;
+  value: number;
   cutoff: number;
   range?: [number, number];
 }
 
 export function TracePanel(props: TracePanelProps) {
-  const { algorithm, original, candidate, learned, value } = props;
+  const { algorithm, original, candidate, value } = props;
   const pair = { original, candidate };
   return (
     <section className={styles.panel} aria-label={algorithm.name}>
-      <div className="flex items-center flex-wrap gap-x-4 gap-y-1">
-        <h2 className="text-xl leading-tight font-semibold tracking-tight">{algorithm.name}</h2>
-        {value === null && <ModelLoader />}
-      </div>
-      {value !== null && (
-        <Result algorithm={algorithm} cutoff={props.cutoff} range={props.range} value={value} />
-      )}
+      <h2 className="text-xl leading-tight font-semibold tracking-tight">{algorithm.name}</h2>
+      <Result algorithm={algorithm} cutoff={props.cutoff} range={props.range} value={value} />
       {algorithm.kind === "file" && <FileTrace {...pair} />}
       {algorithm.kind === "color" && <ColorTrace {...pair} />}
-      {(algorithm.kind === "areas" || algorithm.kind === "waves") && value !== null && (
+      {(algorithm.kind === "areas" || algorithm.kind === "waves") && (
         <GridTrace {...pair} algorithm={algorithm} value={value} cutoff={props.cutoff} />
-      )}
-      {algorithm.kind === "learned" && learned.original && learned.candidate && (
-        <LearnedTrace {...pair} a={learned.original} b={learned.candidate} algorithm={algorithm} />
       )}
     </section>
   );
@@ -61,7 +49,7 @@ function Result({
   value,
   cutoff,
   range,
-}: Pick<TracePanelProps, "algorithm" | "cutoff" | "range"> & { value: number }) {
+}: Pick<TracePanelProps, "algorithm" | "cutoff" | "range" | "value">) {
   const at = (v: number) => `${(v / algorithm.size) * 100}%`;
   const ticks =
     algorithm.size === 441
@@ -308,7 +296,7 @@ function Swatch({ color }: { color: string }) {
   );
 }
 
-function StrengthKey({ center }: { center: string }) {
+function StrengthKey() {
   return (
     <span className="flex flex-col gap-1 w-full min-w-[118px]">
       <span
@@ -317,14 +305,12 @@ function StrengthKey({ center }: { center: string }) {
       />
       <span className="flex justify-between gap-1">
         <span>Below</span>
-        <span>{center}</span>
+        <span>Median</span>
         <span>Above</span>
       </span>
     </span>
   );
 }
-
-type Scores = Pick<LearnedHash, "bits" | "values"> & { against?: Float32Array };
 
 function Fingerprints({
   algorithm,
@@ -333,23 +319,23 @@ function Fingerprints({
   index,
   select,
 }: {
-  algorithm: Algorithm;
-  a: Scores;
-  b: Scores;
+  algorithm: GridAlgorithm;
+  a: BitHash;
+  b: BitHash;
   index: number;
   select: (index: number) => void;
 }) {
   const size = useContext(StageSize);
-  const columns = columnsOf(algorithm);
+  const columns = a.side;
   const grid = {
     columns,
-    rows: algorithm.size / columns,
+    rows: columns,
     size,
     ruled: true,
     selected: index,
     onSelect: select,
   };
-  const offset = (hash: Scores, i: number) => hash.values[i] - (hash.against?.[i] ?? 0);
+  const offset = (hash: BitHash, i: number) => hash.values[i] - hash.against[i];
   // One scale for both pictures, so identical colors mean identical offsets.
   const strongest = [a, b].reduce(
     (max, hash) =>
@@ -358,16 +344,13 @@ function Fingerprints({
   );
   return (
     <>
-      {(algorithm.kind === "waves" || algorithm.kind === "learned") && (
-        <Stage
-          title={algorithm.kind === "waves" ? "Wave strength" : "Feature scores"}
-          legend={<StrengthKey center={algorithm.kind === "waves" ? "Median" : "Zero"} />}
-        >
+      {algorithm.kind === "waves" && (
+        <Stage title="Wave strength" legend={<StrengthKey />}>
           {[a, b].map((hash, i) => (
             <Pixels
               key={i}
               {...grid}
-              label={`${labels[i]}, ${algorithm.kind === "waves" ? "wave strength" : "feature scores"}`}
+              label={`${labels[i]}, wave strength`}
               paint={(x, y) => gapColor(offset(hash, y * columns + x), strongest)}
             />
           ))}
@@ -517,40 +500,6 @@ function GridTrace({
   );
 }
 
-function LearnedTrace({
-  algorithm,
-  original,
-  candidate,
-  a,
-  b,
-}: Pair & {
-  algorithm: Algorithm;
-  a: LearnedHash;
-  b: LearnedHash;
-}) {
-  const [picked, select] = useState<number | null>(null);
-  const firstChange = a.bits.findIndex((bit, i) => bit !== b.bits[i]);
-  const index = picked ?? Math.max(firstChange, 0);
-  return (
-    <>
-      <Stages original={original} candidate={candidate}>
-        <Stage
-          title={`${DINO_SIDE}×${DINO_SIDE} input`}
-          legend={`${algorithm.name} stretches the picture to fit.`}
-        >
-          <ModelInput input={a.input} label="Original, model input" />
-          <ModelInput input={b.input} label="Candidate, model input" />
-        </Stage>
-        <Fingerprints {...{ algorithm, a, b, index, select }} />
-      </Stages>
-      <Selection
-        title={`Selected feature ${index + 1}`}
-        values={[a, b].map((hash) => `${hash.values[index].toFixed(3)} → ${hash.bits[index]}`)}
-      />
-    </>
-  );
-}
-
 /** The picture, with whatever the selected answer looks at drawn on top. */
 function Thumbnail({
   picture,
@@ -617,29 +566,4 @@ function gapColor(gap: number, strongest: number): string {
   return gap > 0
     ? `color-mix(in oklab, #383838, #e76624 ${Math.round(amount * 100)}%)`
     : `color-mix(in oklab, #383838, #338ced ${Math.round(amount * 100)}%)`;
-}
-
-/** The square picture the model was given. */
-function ModelInput({ input, label }: { input: HTMLCanvasElement; label: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const size = useContext(StageSize);
-  useEffect(() => {
-    const canvas = ref.current;
-    const context = canvas?.getContext("2d");
-    if (!canvas || !context) return;
-    const side = Math.round(size * (window.devicePixelRatio || 1));
-    canvas.width = side;
-    canvas.height = side;
-    context.imageSmoothingQuality = "high";
-    context.drawImage(input, 0, 0, side, side);
-  }, [input, size]);
-  return (
-    <canvas
-      ref={ref}
-      role="img"
-      aria-label={label}
-      className="rounded-[3px]"
-      style={{ width: size, height: size }}
-    />
-  );
 }
