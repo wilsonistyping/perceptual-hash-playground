@@ -173,7 +173,7 @@ function Stages({
         >
           {[original, candidate].map((picture, i) => (
             <div className={styles.picture} key={labels[i]} ref={i === 0 ? cell : undefined}>
-              <span>
+              <span style={{ bottom: `calc(50% + ${size / 2}px)` }}>
                 {labels[i]}
                 {file && <small>{picture.byteSize.toLocaleString("en-US")} bytes</small>}
               </span>
@@ -350,7 +350,13 @@ function Fingerprints({
   );
 }
 
-function Sample({ sampled, label }: { sampled: BitHash["sampled"]; label: string }) {
+function Sample({ sampled, label, index, span, select }: {
+  sampled: BitHash["sampled"];
+  label: string;
+  index?: number;
+  span?: number;
+  select?: (index: number) => void;
+}) {
   const size = useContext(StageSize);
   return (
     <Pixels
@@ -358,6 +364,9 @@ function Sample({ sampled, label }: { sampled: BitHash["sampled"]; label: string
       rows={sampled.height}
       size={size}
       label={label}
+      selected={index}
+      span={span}
+      onSelect={select}
       paint={(x, y) => {
         const v = Math.round(sampled.data[y * sampled.width + x]);
         return `rgb(${v} ${v} ${v})`;
@@ -366,16 +375,16 @@ function Sample({ sampled, label }: { sampled: BitHash["sampled"]; label: string
   );
 }
 
-function Selection({ title, values }: { title: string; values: string[] }) {
+function Selection({ title, values }: { title: string; values: ReactNode[] }) {
   return (
-    <div className="mt-3 pt-2 border-t border-zinc-800 flex flex-wrap items-center gap-y-1 gap-x-5 text-[13px]">
+    <div aria-live="polite" className="mt-3 pt-2 border-t border-zinc-800 flex flex-wrap items-center gap-y-1 gap-x-5 text-[13px]">
       <span className="inline-flex items-center gap-2 font-medium">
         <span className="size-3 border-2 border-amber-400" />
         {title}
       </span>
       {values.map((value, i) => (
-        <span key={i} className="text-zinc-200">
-          <span className="mr-2 text-zinc-400">{labels[i]}</span>
+        <span key={i} className="inline-flex items-center gap-2 text-zinc-200">
+          <span className="text-zinc-400">{labels[i]}</span>
           {value}
         </span>
       ))}
@@ -409,8 +418,19 @@ function GridTrace({
   const waves = algorithm.kind === "waves";
   const { width, height } = a.sampled;
 
+  const area = waves ? undefined : {
+    x: x / width,
+    y: y / height,
+    width: algorithm.span / width,
+    height: 1 / height,
+  };
+
   const draw: Overlay = (context, w, h) => {
-    if (waves) {
+    if (area) {
+      context.strokeStyle = "#fbbf24";
+      context.lineWidth = 2;
+      context.strokeRect(area.x * w + 1, area.y * h + 1, area.width * w - 2, area.height * h - 2);
+    } else if (waves) {
       context.drawImage(drawWave(x + algorithm.firstWave, y + algorithm.firstWave), 0, 0, w, h);
     } else {
       context.strokeStyle = "#fbbf24";
@@ -427,12 +447,28 @@ function GridTrace({
   return (
     <>
       <Stages original={original} candidate={candidate} draw={draw} wave={waves}>
-        <Stage
-          title={`${width}×${height} grayscale`}
-          legend={`${algorithm.name} stretches the picture to fit.`}
-        >
-          <Sample sampled={a.sampled} label="Picture 1, grayscale" />
-          <Sample sampled={b.sampled} label="Picture 2, grayscale" />
+        {!waves && (
+          <Stage title="Close-up">
+            {[original, candidate].map((picture, i) => (
+              <Thumbnail
+                key={i}
+                picture={picture}
+                alt={`${labels[i]}, close-up of bit ${index + 1}`}
+                crop={area}
+                split={algorithm.span === 2}
+              />
+            ))}
+          </Stage>
+        )}
+        <Stage title={`${width}×${height} grayscale`}>
+          {[a, b].map((hash, i) => (
+            <Sample
+              key={i}
+              sampled={hash.sampled}
+              label={`${labels[i]}, grayscale`}
+              {...(!waves && { index, span: algorithm.span, select })}
+            />
+          ))}
         </Stage>
         {waves && <Strengths {...{ a, b, index, select }} />}
         <Fingerprints a={a.bits} b={b.bits} index={index} select={select} />
@@ -441,9 +477,15 @@ function GridTrace({
         title={
           waves
             ? `Selected wave, ${x + algorithm.firstWave} across, ${y + algorithm.firstWave} down`
-            : `Selected bit, column ${x + 1}, row ${y + 1}`
+            : `Bit ${index + 1}`
         }
-        values={[a, b].map((hash) => explainAnswer(algorithm, hash, index))}
+        values={[a, b].map((hash, i) => (
+          <span key={i} className="inline-flex items-center gap-1.5">
+            {explainAnswer(algorithm, hash, index)}
+            <Swatch color={hash.bits[index] ? BIT_ON : BIT_OFF} />
+            {hash.bits[index]}
+          </span>
+        ))}
       />
       {(where || turned) && (
         <p className="mt-1.5 text-[13px] text-zinc-300">
@@ -459,16 +501,25 @@ function Thumbnail({
   picture,
   alt,
   draw,
+  crop,
+  split,
 }: {
   picture: Picture;
   alt: string;
-  draw?: (context: CanvasRenderingContext2D, width: number, height: number) => void;
+  draw?: Overlay;
+  crop?: { x: number; y: number; width: number; height: number };
+  split?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const size = useContext(StageSize);
-  const scale = Math.min(size / picture.width, size / picture.height);
-  const width = Math.max(1, Math.round(picture.width * scale));
-  const height = Math.max(1, Math.round(picture.height * scale));
+  const source = picture.canvas;
+  const sx = (crop?.x ?? 0) * source.width;
+  const sy = (crop?.y ?? 0) * source.height;
+  const sw = (crop?.width ?? 1) * source.width;
+  const sh = (crop?.height ?? 1) * source.height;
+  const scale = Math.min(size / sw, size / sh);
+  const width = Math.max(1, Math.round(sw * scale));
+  const height = Math.max(1, Math.round(sh * scale));
 
   useEffect(() => {
     const canvas = ref.current;
@@ -478,10 +529,14 @@ function Thumbnail({
     canvas.width = width * density;
     canvas.height = height * density;
     context.imageSmoothingQuality = "high";
-    context.drawImage(picture.canvas, 0, 0, canvas.width, canvas.height);
+    context.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     context.scale(density, density);
+    if (split) {
+      context.fillStyle = "#fbbf24";
+      context.fillRect(width / 2 - 0.5, 0, 1, height);
+    }
     draw?.(context, width, height);
-  }, [picture, width, height, draw]);
+  }, [source, sx, sy, sw, sh, width, height, draw, split]);
 
   return (
     <span className="flex justify-center items-center" style={{ height: size }}>
@@ -489,7 +544,7 @@ function Thumbnail({
         ref={ref}
         role="img"
         aria-label={alt}
-        className="rounded-[3px]"
+        className={`rounded-[3px] ${crop ? "outline outline-amber-400" : ""}`}
         style={{ width, height }}
       />
     </span>

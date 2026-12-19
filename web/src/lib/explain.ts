@@ -30,14 +30,11 @@ export function whereChanged(algorithm: GridAlgorithm, a: BitHash, b: BitHash): 
 
 /** What one answer says about each picture. */
 export function explainAnswer(algorithm: GridAlgorithm, hash: BitHash, i: number): string {
-  const yes = hash.bits[i] === 1;
-  const value = Math.round(hash.values[i]);
-  const against = Math.round(hash.against[i]);
-  if (algorithm.kind === "waves") return yes ? "stronger than the median" : "weaker than the median";
-  if (algorithm.span === 2) {
-    return yes ? `gets brighter, ${against} to ${value}` : `does not get brighter, ${against} to ${value}`;
-  }
-  return yes ? `${value}, above the average of ${against}` : `${value}, not above the average of ${against}`;
+  const value = hash.values[i];
+  const against = hash.against[i];
+  if (algorithm.kind === "waves") return hash.bits[i] ? "stronger than the median" : "weaker than the median";
+  if (algorithm.span === 2) return `Left ${against} → Right ${value}`;
+  return `Brightness ${value} ${value > against ? ">" : value < against ? "<" : "="} ${Number(against.toFixed(2))} average`;
 }
 
 /** The changed answer that moved furthest, or one from the middle if none did. */

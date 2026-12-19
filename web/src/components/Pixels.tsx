@@ -12,6 +12,7 @@ interface PixelsProps {
   label: string;
   /** Separates cells with hairlines. Off for pictures, on for answers. */
   ruled?: boolean;
+  span?: number;
   selected?: number | null;
   onSelect?: (index: number) => void;
 }
@@ -24,10 +25,12 @@ export function Pixels({
   paint,
   label,
   ruled = false,
+  span = 1,
   selected = null,
   onSelect,
 }: PixelsProps) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const positions = columns - span + 1;
 
   useEffect(() => {
     const canvas = ref.current;
@@ -50,32 +53,32 @@ export function Pixels({
       }
     }
     if (selected !== null) {
-      const x = selected % columns;
-      const y = Math.floor(selected / columns);
+      const x = selected % positions;
+      const y = Math.floor(selected / positions);
       context.strokeStyle = "#fbbf24";
       context.lineWidth = 2 * density;
       context.strokeRect(
-        edge(x),
-        edge(y),
-        edge(x + 1) - edge(x) - gap,
-        edge(y + 1) - edge(y) - gap,
+        edge(x) + density,
+        edge(y) + density,
+        edge(x + span) - edge(x) - gap - 2 * density,
+        edge(y + 1) - edge(y) - gap - 2 * density,
       );
     }
-  }, [columns, rows, size, paint, ruled, selected]);
+  }, [columns, rows, size, paint, ruled, selected, span, positions]);
 
   function handlePointer(event: PointerEvent<HTMLCanvasElement>) {
     const box = event.currentTarget.getBoundingClientRect();
     const x = Math.floor(((event.clientX - box.left) / box.width) * columns);
     const y = Math.floor(((event.clientY - box.top) / box.height) * rows);
-    if (x >= 0 && x < columns && y >= 0 && y < rows) onSelect?.(y * columns + x);
+    if (x >= 0 && x < columns && y >= 0 && y < rows) onSelect?.(y * positions + Math.min(x, positions - 1));
   }
 
   function handleKey(event: KeyboardEvent<HTMLCanvasElement>) {
-    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[event.key];
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -positions, ArrowDown: positions }[event.key];
     if (!step || selected === null) return;
     event.preventDefault();
     const next = selected + step;
-    if (next >= 0 && next < columns * rows) onSelect?.(next);
+    if (next >= 0 && next < positions * rows) onSelect?.(next);
   }
 
   return (

@@ -222,7 +222,6 @@
   .picture > span:first-child {
     display: flex;
     position: absolute;
-    bottom: 100%;
     width: 100%;
     align-items: baseline;
     gap: 12px;
