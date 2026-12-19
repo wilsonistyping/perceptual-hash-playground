@@ -10,10 +10,10 @@ import {
   type ReactNode,
 } from "react";
 import { bestOrientation, type Algorithm, type GridAlgorithm } from "@/lib/algorithms";
-import { explainAnswer, tellingAnswer, whereChanged } from "@/lib/explain";
-import { bitsToHex, type BitHash } from "@/lib/hash/bits";
+import { explainAnswer, tellingAnswer, whereChanged, type Half } from "@/lib/explain";
+import type { BitHash } from "@/lib/hash/bits";
 import { createCanvas, type Picture } from "@/lib/picture";
-import { BIT_FLIPPED, BIT_OFF, BIT_ON, BIT_SAME, Pixels } from "./Pixels";
+import { BIT_FLIPPED, BIT_OFF, BIT_ON, BIT_SAME, gridEvents, Pixels } from "./Pixels";
 import styles from "./TracePanel.module.css";
 
 interface Pair {
@@ -33,7 +33,6 @@ export function TracePanel(props: TracePanelProps) {
   const pair = { original, candidate };
   return (
     <section className={styles.panel} aria-label={algorithm.name}>
-      <h2 className="text-xl leading-tight font-semibold tracking-tight">{algorithm.name}</h2>
       <Result algorithm={algorithm} cutoff={props.cutoff} range={props.range} value={value} />
       {algorithm.kind === "file" && <FileTrace {...pair} />}
       {algorithm.kind === "color" && <ColorTrace {...pair} />}
@@ -50,78 +49,56 @@ function Result({
   cutoff,
   range,
 }: Pick<TracePanelProps, "algorithm" | "cutoff" | "range" | "value">) {
-  const at = (v: number) => `${(v / algorithm.size) * 100}%`;
-  const ticks =
-    algorithm.size === 441
-      ? [0, 100, 200, 300, 441]
-      : Array.from({ length: 5 }, (_, i) => (i * algorithm.size) / 4);
-
-  if (algorithm.kind === "file") {
-    return (
-      <p className="mt-1.5 text-sm text-zinc-300">
-        {value === 0
-          ? "The file fingerprints are identical."
-          : `${value} of 256 bits differ. Even a one-byte edit can change half the bits.`}
-      </p>
-    );
-  }
+  const matches = value <= cutoff;
+  const at = (distance: number) => `${100 * distance / algorithm.size}%`;
+  const ticks = algorithm.kind === "color" ? [0, 100, 200, 300, 400, algorithm.size]
+    : [0, 1, 2, 3, 4].map((i) => i * algorithm.size / 4);
 
   return (
-    <div className="mt-2 pb-2 border-b border-zinc-800">
-      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-0.5 text-[13px] text-zinc-300">
-        <span className="inline-flex items-center gap-2">
-          <span className="size-2.5 rounded-full bg-zinc-100" />
-          Distance
-          <strong className="font-mono text-base text-zinc-100">{value}</strong>
+    <header className={styles.result}>
+      <div className={styles.verdict}>
+        <h2 className="text-xl leading-tight font-semibold tracking-tight">{algorithm.name}</h2>
+        <span className={matches ? "text-green-400" : "text-bad"}>
+          {matches ? "Match" : "No match"}
         </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="w-0.5 h-4 bg-amber-400" />
-          Match cutoff
-          <strong className="font-mono text-base text-zinc-100">{cutoff}</strong>
-        </span>
-        {range && (
-          <span className="flex items-center gap-2">
-            <span className="w-4 h-2.5 bg-zinc-600" />
-            Unrelated library pairs (middle 90%)
-            <strong className="font-mono text-sm text-zinc-100">
-              {range[0]}–{range[1]}
-            </strong>
+        {algorithm.kind !== "color" && (
+          <span className={styles.matching}>
+            Matching bits <strong>{algorithm.size - value}/{algorithm.size}</strong>
           </span>
         )}
       </div>
-      <div aria-hidden="true" className="relative mx-2 mt-1 h-9 text-xs font-mono text-zinc-400">
-        <div className="absolute inset-x-0 top-3 h-px bg-zinc-600" />
-        {range && (
-          <div
-            className="absolute top-1.5 h-3 bg-zinc-600"
-            style={{ left: at(range[0]), width: at(range[1] - range[0]) }}
-          />
-        )}
-        {ticks.map((n) => (
-          <span
-            key={n}
-            style={{ left: at(n) }}
-            className="absolute top-2 -translate-x-1/2 flex flex-col items-center gap-1.5"
-          >
-            <span className="h-2 w-px bg-zinc-400" />
-            {n}
-          </span>
-        ))}
-        <span
-          className="absolute w-0.5 h-6 -translate-x-1/2 bg-amber-400"
-          style={{ left: at(cutoff) }}
-        />
-        <span
-          className="absolute top-1.5 -translate-x-1/2 size-3 rounded-full bg-zinc-100 ring-2 ring-zinc-950"
-          style={{ left: at(value) }}
-        />
+      <div>
+        <dl className={styles.stats}>
+          <div>
+            <dt><i className={styles.distance} />{algorithm.kind === "color" ? "RGB distance" : "Distance"}</dt>
+            <dd>{value}</dd>
+          </div>
+          <div>
+            <dt><i className={styles.cutoff} />Cutoff</dt>
+            <dd>{cutoff}</dd>
+          </div>
+          {range && (
+            <div>
+              <dt><i className={styles.range} />Unrelated pairs (middle 90%)</dt>
+              <dd>{range[0]}–{range[1]}</dd>
+            </div>
+          )}
+        </dl>
+        <div className={styles.plot} aria-hidden="true">
+          {ticks.map((n) => (
+            <span key={n} style={{ left: at(n) }}>{n}</span>
+          ))}
+          {range && <i className={styles.range} style={{ left: at(range[0]), width: at(range[1] - range[0]) }} />}
+          <i className={styles.distance} style={{ width: at(value) }} />
+          <i className={styles.cutoff} style={{ left: at(cutoff) }} />
+        </div>
       </div>
-    </div>
+    </header>
   );
 }
 
 const StageSize = createContext(150);
-const labels = ["Original", "Candidate"];
+const labels = ["Picture 1", "Picture 2"];
 
 function Stage({
   title,
@@ -149,14 +126,21 @@ function Stages({
   original,
   candidate,
   draw,
-  wave,
+  events,
+  file,
   children,
-}: Pair & { draw?: Overlay; wave?: boolean; children: ReactNode }) {
-  const [overlay, setOverlay] = useState(false);
+}: Pair & {
+  draw?: Overlay;
+  events?: ReturnType<typeof gridEvents>;
+  file?: boolean;
+  children: ReactNode;
+}) {
   const cell = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(150);
   useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setSize(Math.floor(entry.contentRect.width)));
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      setSize(Math.floor(Math.min(contentRect.width, contentRect.height)));
+    });
     observer.observe(cell.current!);
     return () => observer.disconnect();
   }, []);
@@ -164,52 +148,30 @@ function Stages({
   return (
     <StageSize.Provider value={size}>
       <div className={styles.pairLabel}>
-        {labels.map((label) => (
-          <span key={label}>{label}</span>
+        {labels.map((label, i) => (
+          <span key={label}>
+            {label}
+            {file && (
+              <small className="ml-2 text-zinc-400">
+                {[original, candidate][i].byteSize.toLocaleString("en-US")} bytes
+              </small>
+            )}
+          </span>
         ))}
       </div>
       <div className={styles.stages}>
-        <Stage
-          title={
-            wave ? (
-              <button
-                type="button"
-                role="switch"
-                aria-checked={overlay}
-                className="flex items-center gap-2"
-                onClick={() => setOverlay(!overlay)}
-              >
-                <span
-                  className={`flex w-7 p-0.5 rounded-full ${overlay ? "justify-end bg-amber-400" : "bg-zinc-600"}`}
-                >
-                  <span
-                    className={`size-3 rounded-full ${overlay ? "bg-zinc-950" : "bg-zinc-100"}`}
-                  />
-                </span>
-                Wave overlay
-              </button>
-            ) : (
-              "Pictures"
-            )
-          }
-          legend={
-            wave &&
-            overlay && (
-              <>
-                <Swatch color="#fbbf24" />
-                Light <Swatch color="#000" />
-                Dark
-              </>
-            )
-          }
-        >
+        <Stage title={<span className="sr-only lg:not-sr-only">Pictures</span>}>
           {[original, candidate].map((picture, i) => (
             <div className={styles.picture} key={labels[i]} ref={i === 0 ? cell : undefined}>
-              <span>{labels[i]}</span>
+              <span style={{ bottom: `calc(50% + ${size / 2}px)` }}>
+                {labels[i]}
+                {file && <small>{picture.byteSize.toLocaleString("en-US")} bytes</small>}
+              </span>
               <Thumbnail
                 picture={picture}
                 alt={`${labels[i]}: ${picture.name}`}
-                draw={wave && !overlay ? undefined : draw}
+                draw={draw}
+                events={events}
               />
             </div>
           ))}
@@ -220,73 +182,44 @@ function Stages({
   );
 }
 
-function FileTrace(pair: Pair) {
+function FileTrace({ original, candidate }: Pair) {
+  const a = original.digest;
+  const b = candidate.digest;
+  const [picked, select] = useState<number | null>(null);
+  const index = picked ?? Math.max(0, a.findIndex((bit, i) => bit !== b[i]));
   return (
-    <div className="mt-3 grid grid-cols-2 gap-3 border-t border-zinc-800 pt-3">
-      {[pair.original, pair.candidate].map((picture, i) => (
-        <section key={i}>
-          <h3 className="text-sm font-semibold">{labels[i]}</h3>
-          <div className="bg-zinc-900 my-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              className="w-full h-[min(57cqw,380px)] object-contain"
-              src={picture.url}
-              alt={picture.name}
-            />
-          </div>
-          <p className="font-mono text-zinc-400 text-xs mb-2">
-            {picture.byteSize.toLocaleString("en-US")} bytes
-          </p>
-          <code className="block text-[13px] sm:text-base break-all max-w-[32ch]">
-            {bitsToHex(picture.digest)
-              .match(/.{16}/g)
-              ?.map((line, n) => (
-                <span key={n} className="inline-block">
-                  {line}
-                </span>
-              ))}
-          </code>
-        </section>
-      ))}
-    </div>
+    <>
+      <Stages original={original} candidate={candidate} file>
+        <Fingerprints {...{ a, b, index, select }} />
+      </Stages>
+      <Selection title={`Bit ${index + 1}`} values={[String(a[index]), String(b[index])]} />
+    </>
   );
 }
 
-function ColorTrace(pair: Pair) {
-  const pictures = [pair.original, pair.candidate];
+function ColorTrace({ original, candidate }: Pair) {
   return (
-    <Stages {...pair}>
-      <Stage title="Average color">
-        {pictures.map((picture, i) => (
-          <span
-            key={i}
-            className="aspect-square rounded-sm border border-white/10"
+    <div className={styles.colors}>
+      {[original, candidate].map((picture, i) => (
+        <section key={i}>
+          <h3 className="text-sm font-semibold">{labels[i]}</h3>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={picture.url} alt={picture.name} />
+          <div
+            className={styles.colorSample}
             style={{ background: `rgb(${picture.averageColor.join(" ")})` }}
           />
-        ))}
-      </Stage>
-      <Stage title="Channels" legend="0–255">
-        {pictures.map((picture, i) => (
-          <div className="flex flex-col gap-3 text-xs" key={i}>
-            {["Red", "Green", "Blue"].map((name, j) => (
-              <div key={name} className="grid grid-cols-[34px_1fr_24px] items-center gap-2">
-                {name}
-                <span className="h-2 bg-zinc-800">
-                  <span
-                    className="block h-full"
-                    style={{
-                      width: `${(picture.averageColor[j] / 255) * 100}%`,
-                      background: ["#eb6263", "#0aac23", "#338ced"][j],
-                    }}
-                  />
-                </span>
-                <span className="font-mono text-right">{picture.averageColor[j]}</span>
+          <dl className={styles.channels}>
+            {["Red", "Green", "Blue"].map((channel, j) => (
+              <div key={channel}>
+                <dt>{channel}</dt>
+                <dd>{picture.averageColor[j]}</dd>
               </div>
             ))}
-          </div>
-        ))}
-      </Stage>
-    </Stages>
+          </dl>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -296,37 +229,133 @@ function Swatch({ color }: { color: string }) {
   );
 }
 
-function StrengthKey() {
+function patternRanks(hash: BitHash) {
+  // Equal strengths share the best rank in their group. Ties at the median
+  // can leave fewer than half the bits set, so use the actual count.
+  const sorted = hash.values.slice().sort().reverse();
+  return {
+    ranks: hash.values.map((value) => sorted.indexOf(value) + 1),
+    count: hash.bits.reduce((n, bit) => n + bit, 0),
+  };
+}
+
+function rankColor(rank: number, total: number) {
+  const t = (total - rank) / (total - 1);
+  return `rgb(${24 + 178 * t} ${36 + 197 * t} ${60 + 195 * t})`;
+}
+
+function Pattern({
+  across, down, index, a, b, select, pinned, setPinned, setPreview,
+}: {
+  across: number;
+  down: number;
+  index: number;
+  a: BitHash;
+  b: BitHash;
+  select: (index: number) => void;
+  pinned: boolean;
+  setPinned: (pinned: boolean) => void;
+  setPreview: (preview: boolean) => void;
+}) {
+  const size = useContext(StageSize);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    canvas.current?.getContext("2d")?.drawImage(drawWave(across, down, false), 0, 0);
+  }, [across, down]);
+
+  const pictures = useMemo(() => [a, b].map(patternRanks), [a, b]);
+  const total = a.bits.length;
   return (
-    <span className="flex flex-col gap-1 w-full min-w-[118px]">
-      <span
-        className="h-2"
-        style={{ background: "linear-gradient(90deg in oklab, #338ced, #383838, #e76624)" }}
-      />
-      <span className="flex justify-between gap-1">
-        <span>Below</span>
-        <span>Median</span>
-        <span>Above</span>
-      </span>
-    </span>
+    <>
+      <Stage
+        title="Pattern ranks"
+        legend={
+          <>
+            1
+            <span className="h-2 w-12" style={{
+              background: `linear-gradient(to right, ${rankColor(1, total)}, ${rankColor(total, total)})`,
+            }} />
+            {total}
+          </>
+        }
+      >
+        {pictures.map(({ ranks }, i) => (
+          <Pixels
+            key={i}
+            columns={a.side}
+            rows={a.side}
+            size={size}
+            ruled
+            selected={index}
+            onSelect={select}
+            label={`${labels[i]}, pattern ranks`}
+            paint={(x, y) => rankColor(ranks[y * a.side + x], total)}
+          />
+        ))}
+      </Stage>
+      <Stage title={`Pattern ${index + 1}`}>
+        <div className={styles.pattern} aria-live="polite">
+          {pictures.map(({ ranks, count }, i) => {
+            const rank = ranks[index];
+            const bit = [a, b][i].bits[index];
+            return (
+              <div key={i} className={styles.rank} style={{ width: size }}>
+                <span className="font-medium text-zinc-100">{labels[i]}</span>
+                <span>Rank <strong>{rank}/{total}</strong></span>
+                <div className={styles.meter} aria-hidden="true">
+                  <span style={{ width: `${100 * count / total}%`, background: BIT_ON }} />
+                  <span style={{ background: BIT_OFF }} />
+                  <i style={{ left: `${100 * (rank - 0.5) / total}%` }} />
+                </div>
+                <span className="sr-only">{count} patterns get 1. Bit {bit}</span>
+                <div className={styles.outcomes} aria-hidden="true">
+                  {(count ? [1, 0] : [0]).map((value) => (
+                    <span key={value} className={value === bit ? "text-amber-400 font-bold" : ""}>
+                      <Swatch color={value ? BIT_ON : BIT_OFF} /> {value}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            className={styles.overlay}
+            aria-pressed={pinned}
+            aria-label="Overlay pattern on both pictures"
+            onPointerEnter={(event) => { if (event.pointerType === "mouse") setPreview(true); }}
+            onPointerLeave={() => setPreview(false)}
+            onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setPreview(true); }}
+            onBlur={() => setPreview(false)}
+            onClick={() => {
+              setPreview(false);
+              setPinned(!pinned);
+            }}
+          >
+            <canvas width={128} height={128} ref={canvas} style={{ width: size, height: size }} />
+            <span>Overlay</span>
+          </button>
+        </div>
+      </Stage>
+    </>
   );
 }
 
 function Fingerprints({
-  algorithm,
   a,
   b,
   index,
   select,
+  half,
 }: {
-  algorithm: GridAlgorithm;
-  a: BitHash;
-  b: BitHash;
+  a: Uint8Array;
+  b: Uint8Array;
   index: number;
   select: (index: number) => void;
+  half?: Half;
 }) {
   const size = useContext(StageSize);
-  const columns = a.side;
+  const columns = Math.sqrt(a.length);
   const grid = {
     columns,
     rows: columns,
@@ -335,27 +364,8 @@ function Fingerprints({
     selected: index,
     onSelect: select,
   };
-  const offset = (hash: BitHash, i: number) => hash.values[i] - hash.against[i];
-  // One scale for both pictures, so identical colors mean identical offsets.
-  const strongest = [a, b].reduce(
-    (max, hash) =>
-      hash.values.reduce((most, _, i) => Math.max(most, Math.abs(offset(hash, i))), max),
-    0,
-  );
   return (
     <>
-      {algorithm.kind === "waves" && (
-        <Stage title="Wave strength" legend={<StrengthKey />}>
-          {[a, b].map((hash, i) => (
-            <Pixels
-              key={i}
-              {...grid}
-              label={`${labels[i]}, wave strength`}
-              paint={(x, y) => gapColor(offset(hash, y * columns + x), strongest)}
-            />
-          ))}
-        </Stage>
-      )}
       <Stage
         title="Fingerprint"
         legend={
@@ -369,7 +379,7 @@ function Fingerprints({
             key={i}
             {...grid}
             label={`${labels[i]}, fingerprint`}
-            paint={(x, y) => (hash.bits[y * columns + x] ? BIT_ON : BIT_OFF)}
+            paint={(x, y) => (hash[y * columns + x] ? BIT_ON : BIT_OFF)}
           />
         ))}
       </Stage>
@@ -378,17 +388,19 @@ function Fingerprints({
         legend={
           <>
             <Swatch color={BIT_FLIPPED} />
-            Different <Swatch color={BIT_SAME} />
-            Same
+            Different
+            <span className="flex items-center gap-1.5">
+              <Swatch color={BIT_SAME} /> Same
+            </span>
           </>
         }
       >
-        <div className={styles.difference}>
+        <div className={styles.difference} data-half={half}>
           <Pixels
             {...grid}
-            label="Bit differences"
+            label={half ? `Bit differences. Most changes are in the ${half} half.` : "Bit differences"}
             paint={(x, y) =>
-              a.bits[y * columns + x] === b.bits[y * columns + x] ? BIT_SAME : BIT_FLIPPED
+              a[y * columns + x] === b[y * columns + x] ? BIT_SAME : BIT_FLIPPED
             }
           />
         </div>
@@ -397,7 +409,13 @@ function Fingerprints({
   );
 }
 
-function Sample({ sampled, label }: { sampled: BitHash["sampled"]; label: string }) {
+function Sample({ sampled, label, index, span, select }: {
+  sampled: BitHash["sampled"];
+  label: string;
+  index?: number;
+  span?: number;
+  select?: (index: number) => void;
+}) {
   const size = useContext(StageSize);
   return (
     <Pixels
@@ -405,6 +423,9 @@ function Sample({ sampled, label }: { sampled: BitHash["sampled"]; label: string
       rows={sampled.height}
       size={size}
       label={label}
+      selected={index}
+      span={span}
+      onSelect={select}
       paint={(x, y) => {
         const v = Math.round(sampled.data[y * sampled.width + x]);
         return `rgb(${v} ${v} ${v})`;
@@ -413,16 +434,19 @@ function Sample({ sampled, label }: { sampled: BitHash["sampled"]; label: string
   );
 }
 
-function Selection({ title, values }: { title: string; values: string[] }) {
+function Selection({ title, values }: { title: string; values: ReactNode[] }) {
   return (
-    <div className="mt-3 pt-2 border-t border-zinc-800 flex flex-wrap items-center gap-y-1 gap-x-5 text-[13px]">
+    <div
+      aria-live="polite"
+      className="mt-3 pt-2 border-t border-zinc-800 flex flex-col items-start sm:flex-row sm:flex-wrap sm:items-center gap-y-1 gap-x-5 text-[13px]"
+    >
       <span className="inline-flex items-center gap-2 font-medium">
         <span className="size-3 border-2 border-amber-400" />
         {title}
       </span>
       {values.map((value, i) => (
-        <span key={i} className="text-zinc-200">
-          <span className="mr-2 text-zinc-400">{labels[i]}</span>
+        <span key={i} className="inline-flex items-center gap-2 text-zinc-200">
+          <span className="text-zinc-400">{labels[i]}</span>
           {value}
         </span>
       ))}
@@ -456,44 +480,81 @@ function GridTrace({
   const waves = algorithm.kind === "waves";
   const { width, height } = a.sampled;
 
+  const [pinned, setPinned] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const overlay = pinned || preview;
+  const area = waves ? undefined : {
+    x: x / width,
+    y: y / height,
+    width: algorithm.span / width,
+    height: 1 / height,
+  };
+
   const draw: Overlay = (context, w, h) => {
-    if (waves) {
-      context.drawImage(drawWave(x + algorithm.firstWave, y + algorithm.firstWave), 0, 0, w, h);
-    } else {
+    if (area) {
       context.strokeStyle = "#fbbf24";
       context.lineWidth = 2;
-      context.strokeRect(
-        (x * w) / width,
-        (y * h) / height,
-        (algorithm.span * w) / width,
-        h / height,
-      );
+      context.strokeRect(area.x * w + 1, area.y * h + 1, area.width * w - 2, area.height * h - 2);
+    } else if (waves && overlay) {
+      context.drawImage(drawWave(x + algorithm.firstWave, y + algorithm.firstWave), 0, 0, w, h);
     }
   };
 
   return (
     <>
-      <Stages original={original} candidate={candidate} draw={draw} wave={waves}>
-        <Stage
-          title={`${width}×${height} grayscale`}
-          legend={`${algorithm.name} stretches the picture to fit.`}
-        >
-          <Sample sampled={a.sampled} label="Original, grayscale" />
-          <Sample sampled={b.sampled} label="Candidate, grayscale" />
+      <Stages
+        original={original}
+        candidate={candidate}
+        draw={draw}
+        events={waves ? undefined : gridEvents(width, height, algorithm.span, index, select)}
+      >
+        {!waves && (
+          <Stage title="Close-up">
+            {[original, candidate].map((picture, i) => (
+              <Thumbnail
+                key={i}
+                picture={picture}
+                alt={`${labels[i]}, close-up of bit ${index + 1}`}
+                crop={area}
+                split={algorithm.span === 2}
+              />
+            ))}
+          </Stage>
+        )}
+        <Stage title={`${width}×${height} grayscale`}>
+          {[a, b].map((hash, i) => (
+            <Sample
+              key={i}
+              sampled={hash.sampled}
+              label={`${labels[i]}, grayscale`}
+              {...(!waves && { index, span: algorithm.span, select })}
+            />
+          ))}
         </Stage>
-        <Fingerprints {...{ algorithm, a, b, index, select }} />
+        {waves && (
+          <Pattern
+            across={x + algorithm.firstWave}
+            down={y + algorithm.firstWave}
+            {...{ index, a, b, select, pinned, setPinned, setPreview }}
+          />
+        )}
+        <Fingerprints a={a.bits} b={b.bits} index={index} select={select} half={where?.half} />
       </Stages>
-      <Selection
-        title={
-          waves
-            ? `Selected wave, ${x + algorithm.firstWave} across, ${y + algorithm.firstWave} down`
-            : `Selected bit, column ${x + 1}, row ${y + 1}`
-        }
-        values={[a, b].map((hash) => explainAnswer(algorithm, hash, index))}
-      />
-      {(where || turned) && (
+      {!waves && (
+        <Selection
+          title={`Bit ${index + 1}`}
+          values={[a, b].map((hash, i) => (
+            <span key={i} className="inline-flex items-center gap-1.5">
+              {explainAnswer(algorithm, hash, index)}
+              <Swatch color={hash.bits[index] ? BIT_ON : BIT_OFF} />
+              {hash.bits[index]}
+            </span>
+          ))}
+        />
+      )}
+      {(where?.detail || turned) && (
         <p className="mt-1.5 text-[13px] text-zinc-300">
-          {where} {turned && `Matches when ${turned.name} at distance ${turned.distance}.`}
+          {where?.detail} {turned && `Matches when ${turned.name} at distance ${turned.distance}.`}
         </p>
       )}
     </>
@@ -505,16 +566,27 @@ function Thumbnail({
   picture,
   alt,
   draw,
+  crop,
+  split,
+  events,
 }: {
+  events?: ReturnType<typeof gridEvents>;
   picture: Picture;
   alt: string;
-  draw?: (context: CanvasRenderingContext2D, width: number, height: number) => void;
+  draw?: Overlay;
+  crop?: { x: number; y: number; width: number; height: number };
+  split?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const size = useContext(StageSize);
-  const scale = Math.min(size / picture.width, size / picture.height);
-  const width = Math.max(1, Math.round(picture.width * scale));
-  const height = Math.max(1, Math.round(picture.height * scale));
+  const source = picture.canvas;
+  const sx = (crop?.x ?? 0) * source.width;
+  const sy = (crop?.y ?? 0) * source.height;
+  const sw = (crop?.width ?? 1) * source.width;
+  const sh = (crop?.height ?? 1) * source.height;
+  const scale = Math.min(size / sw, size / sh);
+  const width = Math.max(1, Math.round(sw * scale));
+  const height = Math.max(1, Math.round(sh * scale));
 
   useEffect(() => {
     const canvas = ref.current;
@@ -524,10 +596,14 @@ function Thumbnail({
     canvas.width = width * density;
     canvas.height = height * density;
     context.imageSmoothingQuality = "high";
-    context.drawImage(picture.canvas, 0, 0, canvas.width, canvas.height);
+    context.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     context.scale(density, density);
+    if (split) {
+      context.fillStyle = "#fbbf24";
+      context.fillRect(width / 2 - 0.5, 0, 1, height);
+    }
     draw?.(context, width, height);
-  }, [picture, width, height, draw]);
+  }, [source, sx, sy, sw, sh, width, height, draw, split]);
 
   return (
     <span className="flex justify-center items-center" style={{ height: size }}>
@@ -535,7 +611,8 @@ function Thumbnail({
         ref={ref}
         role="img"
         aria-label={alt}
-        className="rounded-[3px]"
+        {...events}
+        className={`rounded-[3px] ${events ? "cursor-crosshair" : ""} ${crop ? "outline outline-amber-400" : ""}`}
         style={{ width, height }}
       />
     </span>
@@ -543,7 +620,7 @@ function Thumbnail({
 }
 
 /** A wave pattern: amber where it expects light, black where it expects dark. */
-function drawWave(across: number, down: number): HTMLCanvasElement {
+function drawWave(across: number, down: number, overlay = true): HTMLCanvasElement {
   const size = 128;
   const { canvas, context } = createCanvas(size, size);
   const pixels = context.createImageData(size, size);
@@ -552,18 +629,14 @@ function drawWave(across: number, down: number): HTMLCanvasElement {
       const level =
         Math.cos((Math.PI * across * (column + 0.5)) / size) *
         Math.cos((Math.PI * down * (row + 0.5)) / size);
+      const gray = (level + 1) * 127.5;
       const color = level > 0 ? [251, 191, 36] : [0, 0, 0];
-      pixels.data.set([...color, Math.abs(level) * 110], (row * size + column) * 4);
+      pixels.data.set(
+        overlay ? [...color, Math.abs(level) * 145] : [gray, gray, gray, 255],
+        (row * size + column) * 4,
+      );
     }
   }
   context.putImageData(pixels, 0, 0);
   return canvas;
-}
-
-/** Blue below the line, orange above, on a log scale so faint answers still show. */
-function gapColor(gap: number, strongest: number): string {
-  const amount = strongest ? Math.log1p(Math.abs(gap)) / Math.log1p(strongest) : 0;
-  return gap > 0
-    ? `color-mix(in oklab, #383838, #e76624 ${Math.round(amount * 100)}%)`
-    : `color-mix(in oklab, #383838, #338ced ${Math.round(amount * 100)}%)`;
 }

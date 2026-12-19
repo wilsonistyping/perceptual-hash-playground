@@ -1,8 +1,10 @@
-import type { GridAlgorithm } from "./algorithms";
+import type { AreaAlgorithm, GridAlgorithm } from "./algorithms";
 import type { BitHash } from "./hash/bits";
 
-/** Where the changed answers sit, if they clearly sit somewhere. */
-export function whereChanged(algorithm: GridAlgorithm, a: BitHash, b: BitHash): string | null {
+export type Half = "top" | "bottom" | "left" | "right";
+
+/** A spatial half for area hashes, or a frequency band for wave hashes. */
+export function whereChanged(algorithm: GridAlgorithm, a: BitHash, b: BitHash) {
   const { side } = a;
   const changed: [number, number][] = [];
   a.bits.forEach((bit, i) => {
@@ -13,31 +15,27 @@ export function whereChanged(algorithm: GridAlgorithm, a: BitHash, b: BitHash): 
     changed.filter(([x, y]) => test(x, y)).length / changed.length;
 
   if (algorithm.kind === "waves") {
-    if (share((x, y) => x + y >= side) >= 0.7) return "Most changes are in the fine detail.";
-    if (share((x, y) => x + y < side - 1) >= 0.7) return "Most changes are in the broad shapes.";
+    if (share((x, y) => x + y >= side) >= 0.7) return { detail: "Most changes are in the fine detail." };
+    if (share((x, y) => x + y < side - 1) >= 0.7) return { detail: "Most changes are in the broad shapes." };
     return null;
   }
   const half = side / 2;
-  const places: [string, number][] = [
+  const places: [Half, number][] = [
     ["top", share((_, y) => y < half)],
     ["bottom", share((_, y) => y >= half)],
     ["left", share((x) => x < half)],
     ["right", share((x) => x >= half)],
   ];
   const [place, most] = places.reduce((best, next) => (next[1] > best[1] ? next : best));
-  return most >= 0.75 ? `Most changes are in the ${place} half.` : null;
+  return most >= 0.75 ? { half: place } : null;
 }
 
 /** What one answer says about each picture. */
-export function explainAnswer(algorithm: GridAlgorithm, hash: BitHash, i: number): string {
-  const yes = hash.bits[i] === 1;
-  const value = Math.round(hash.values[i]);
-  const against = Math.round(hash.against[i]);
-  if (algorithm.kind === "waves") return yes ? "stronger than the median" : "weaker than the median";
-  if (algorithm.span === 2) {
-    return yes ? `gets brighter, ${against} to ${value}` : `does not get brighter, ${against} to ${value}`;
-  }
-  return yes ? `${value}, above the average of ${against}` : `${value}, not above the average of ${against}`;
+export function explainAnswer(algorithm: AreaAlgorithm, hash: BitHash, i: number): string {
+  const value = hash.values[i];
+  const against = hash.against[i];
+  if (algorithm.span === 2) return `Left ${against} → Right ${value}`;
+  return `Brightness ${value} ${value > against ? ">" : value < against ? "<" : "="} ${Number(against.toFixed(2))} average`;
 }
 
 /** The changed answer that moved furthest, or one from the middle if none did. */

@@ -13,7 +13,8 @@ interface StressViewProps {
   onOpen: (edit: Edit, algorithm: AlgorithmId) => void;
 }
 
-const GRID = "grid grid-cols-[minmax(190px,1.4fr)_repeat(6,minmax(84px,1fr))] gap-[2px]";
+const GRID =
+  "grid grid-cols-[minmax(90px,2.5fr)_repeat(6,minmax(0,1fr))] gap-px @min-[540px]:grid-cols-[minmax(158px,1.4fr)_repeat(6,minmax(0,1fr))] @min-[540px]:gap-0.5";
 const FOUND = "#2370cd";
 const MISTAKE = "#e76624";
 
@@ -28,13 +29,16 @@ interface CellProps {
 function Cell({ label, distances, cutoff, hue, onClick }: CellProps) {
   const matched = distances.filter((d) => d <= cutoff).length;
   const share = distances.length > 0 ? matched / distances.length : 0;
-  const text = `${label}: ${matched} of ${distances.length}`;
-  const className = "h-9 w-full px-2.5 flex items-center justify-between gap-2 rounded-[3px] text-left";
+  const text = `${label}, ${matched}/${distances.length} matches`;
+  const percent =
+    share > 0 && share < 0.01 ? "<1%" : share > 0.99 && share < 1 ? ">99%" : `${Math.round(share * 100)}%`;
+  const className =
+    "flex min-h-9 items-center justify-center rounded-xs tabular-nums @min-[800px]:justify-between @min-[800px]:px-2.5";
   const style = { background: `color-mix(in oklab, #1c1c1f, ${hue} ${Math.round(share * 85)}%)` };
   const content = distances.length > 0 && (
     <>
-      <span className="text-sm tabular-nums text-zinc-100">{Math.round(share * 100)}%</span>
-      <span className="text-[11px] tabular-nums text-zinc-200/80">
+      <span className="text-[11px] text-white @min-[540px]:text-sm">{percent}</span>
+      <span className="hidden text-xs text-zinc-200 @min-[800px]:block">
         {matched}/{distances.length}
       </span>
     </>
@@ -42,6 +46,7 @@ function Cell({ label, distances, cutoff, hue, onClick }: CellProps) {
   if (!onClick) {
     return (
       <div title={text} className={className} style={style}>
+        <span className="sr-only">{label}, </span>
         {content}
       </div>
     );
@@ -52,7 +57,7 @@ function Cell({ label, distances, cutoff, hue, onClick }: CellProps) {
       title={text}
       aria-label={text}
       onClick={onClick}
-      className={`${className} hover:outline-2 hover:outline-zinc-300`}
+      className={`${className} cursor-pointer hover:z-10 hover:outline-2 hover:outline-zinc-300 focus-visible:z-10`}
       style={style}
     >
       {content}
@@ -63,7 +68,9 @@ function Cell({ label, distances, cutoff, hue, onClick }: CellProps) {
 export function StressView({ cutoffs, byRepost, done, pairs, reposts, onOpen }: StressViewProps) {
   const pairRow = (label: string, relation: Relation, hue: string) => (
     <div className={GRID}>
-      <div className="h-9 flex items-center pl-11 text-xs text-zinc-200">{label}</div>
+      <div className="flex items-center text-[11px] leading-tight text-zinc-200 @min-[540px]:pl-11 @min-[540px]:text-xs">
+        {label}
+      </div>
       {ALGORITHMS.map((algorithm) => (
         <Cell
           key={algorithm.id}
@@ -77,30 +84,48 @@ export function StressView({ cutoffs, byRepost, done, pairs, reposts, onOpen }: 
   );
 
   return (
-    <section className="rounded-md bg-zinc-950 border border-zinc-800/90 p-3 overflow-x-auto">
-      <div className="min-w-[760px]">
-        <div className={`${GRID} mb-1.5`}>
-          <h2 className="self-end text-sm font-semibold text-zinc-100">Copies recognized</h2>
+    <section className="@container rounded-md border border-zinc-800 bg-zinc-950 p-1.5 sm:p-3">
+      <div
+        role="progressbar"
+        aria-label="Pictures tested"
+        aria-valuemin={0}
+        aria-valuemax={WORKS.length}
+        aria-valuenow={done}
+        className={`mb-1 h-1 rounded-full bg-zinc-800 overflow-hidden ${
+          done === WORKS.length ? "invisible" : ""
+        }`}
+      >
+        <div className="h-full bg-amber-400" style={{ width: `${(done / WORKS.length) * 100}%` }} />
+      </div>
+      <div>
+        <div className={`${GRID} sticky top-0 z-20 items-end bg-zinc-950 py-1.5`}>
+          <h2 className="text-xs font-semibold text-zinc-100 @min-[540px]:text-sm">Copies found</h2>
           {ALGORITHMS.map((algorithm) => (
-            <div key={algorithm.id} className="px-2.5">
-              <div className="text-xs font-medium text-zinc-100">{algorithm.name}</div>
-              <div className="text-[11px] text-zinc-400 tabular-nums">
-                {algorithm.cutoff ? `Cutoff ${cutoffs[algorithm.id]}` : "Identical files"}
+            <div
+              key={algorithm.id}
+              className="text-center text-[11px] font-medium text-zinc-100 @min-[540px]:text-xs @min-[800px]:px-2.5 @min-[800px]:text-left"
+            >
+              <span className="hidden @min-[800px]:inline">{algorithm.name}</span>
+              <span className="@min-[800px]:hidden" title={algorithm.name}>
+                {algorithm.kind === "file" ? "SHA" : algorithm.kind === "color" ? "Color" : algorithm.name}
+              </span>
+              <div className="text-[10px] font-normal text-zinc-400 tabular-nums @min-[540px]:text-xs">
+                {algorithm.cutoff ? `≤${cutoffs[algorithm.id]}` : "Exact"}
               </div>
             </div>
           ))}
         </div>
 
-        <div className="flex flex-col gap-[2px]">
+        <div className="flex flex-col gap-px @min-[540px]:gap-0.5">
           {REPOSTS.map(({ id, label, edit }) => {
             const repost = reposts.find((made) => made.id === id);
             return (
               <div key={id} className={GRID}>
-                <div className="h-9 flex items-center gap-2 text-xs text-zinc-200">
-                  <span className="w-9 h-9 shrink-0">
+                <div className="flex items-center gap-1 pr-0.5 text-[11px] leading-tight text-zinc-200 @min-[540px]:gap-2 @min-[540px]:text-xs">
+                  <span className="hidden size-6 shrink-0 @min-[330px]:block @min-[540px]:size-9">
                     {repost && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={repost.picture.url} alt="" className="w-9 h-9 object-contain" />
+                      <img src={repost.picture.url} alt="" className="size-full object-contain" />
                     )}
                   </span>
                   {label}
@@ -118,30 +143,18 @@ export function StressView({ cutoffs, byRepost, done, pairs, reposts, onOpen }: 
               </div>
             );
           })}
-          {pairRow("Other scans and photos", "copy", FOUND)}
+          {pairRow("Other scans or photos", "copy", FOUND)}
         </div>
 
-        <h2 className="mt-4 mb-1.5 text-sm font-semibold text-zinc-100">
-          Different pictures matched by mistake
+        <h2 className="mt-3 mb-1.5 text-xs font-semibold text-zinc-100 @min-[540px]:text-sm">
+          False matches
         </h2>
-        <div className="flex flex-col gap-[2px]">
+        <div className="flex flex-col gap-px @min-[540px]:gap-0.5">
           {pairRow("Lookalikes", "lookalike", MISTAKE)}
-          {pairRow("Unrelated pictures", "unrelated", MISTAKE)}
+          {pairRow("Unrelated", "unrelated", MISTAKE)}
         </div>
       </div>
 
-      <div
-        role="progressbar"
-        aria-label="Pictures tested"
-        aria-valuemin={0}
-        aria-valuemax={WORKS.length}
-        aria-valuenow={done}
-        className={`mt-3 h-1 rounded-full bg-zinc-800 overflow-hidden ${
-          done === WORKS.length ? "invisible" : ""
-        }`}
-      >
-        <div className="h-full bg-amber-400" style={{ width: `${(done / WORKS.length) * 100}%` }} />
-      </div>
     </section>
   );
 }

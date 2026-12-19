@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { HelpCircle, SlidersHorizontal, ChevronDown } from "lucide-react";
+import { HelpCircle, SlidersHorizontal, ChevronDown, Link2, Unlink2 } from "lucide-react";
 import {
   ALGORITHMS,
   algorithmById,
@@ -11,7 +11,7 @@ import {
   type AlgorithmId,
   type Cutoffs,
 } from "@/lib/algorithms";
-import { applyEdit, NO_EDIT, type Edit } from "@/lib/edits";
+import { applyEdit, isUntouched, NO_EDIT, type Edit } from "@/lib/edits";
 import {
   hashLibrary,
   LIBRARY,
@@ -38,7 +38,6 @@ import { StressView } from "./StressView";
 import { TracePanel } from "./TracePanel";
 
 type View = "compare" | "search" | "stress";
-type Source = "edit" | "other";
 
 /** A picture, and the library entry it came from if it wasn't uploaded. */
 interface Chosen {
@@ -46,8 +45,8 @@ interface Chosen {
   entry: LibraryEntry | null;
 }
 
+// The first view shows an edit already applied, so the methods have something to disagree on.
 const START_EDIT: Edit = { ...NO_EDIT, caption: true, jpeg: 25 };
-const START_OTHER = LIBRARY.find(({ id }) => id === "mona-lisa-prado")!;
 
 const messageFrom = (problem: unknown) =>
   problem instanceof Error ? problem.message : "Something went wrong. Reload the page.";
@@ -55,10 +54,12 @@ const messageFrom = (problem: unknown) =>
 export function Playground() {
   const [view, setView] = useState<View>("compare");
   const [original, setOriginal] = useState<Chosen | null>(null);
-  const [source, setSource] = useState<Source>("edit");
+  // A null selection follows Picture 1, including when it is an upload.
+  const [second, setSecond] = useState<Chosen | null>(null);
+  const base = second ?? original;
   const [edit, setEdit] = useState<Edit>(START_EDIT);
-  const [edited, setEdited] = useState<Picture | null>(null);
-  const [other, setOther] = useState<Chosen | null>(null);
+  const [edited, setEdited] = useState<{ of: Picture; picture: Picture } | null>(null);
+  const requests = useRef({ first: 0, second: 0 });
   const [algorithmId, setAlgorithmId] = useState<AlgorithmId>("phash");
   const [cutoffs, setCutoffs] = useState<Cutoffs>(DEFAULT_CUTOFFS);
   const [library, setLibrary] = useState<Hashed[]>([]);
@@ -73,11 +74,25 @@ export function Playground() {
   const stressStarted = useRef(false);
 
   const choose = useCallback(
-    async (load: Promise<Picture>, entry: LibraryEntry | null, place: (chosen: Chosen) => void) => {
+    async (target: "first" | "second" | "search", load: Promise<Picture>, entry: LibraryEntry | null) => {
+      const slot = target === "search" ? "second" : target;
+      const request = ++requests.current[slot];
       try {
-        place({ picture: await load, entry });
+        const picture = await load;
+        if (request !== requests.current[slot]) {
+          URL.revokeObjectURL(picture.url);
+          return;
+        }
+        if (slot === "first") setOriginal({ picture, entry });
+        else setSecond({ picture, entry });
+        if (target === "search") {
+          setEdit(NO_EDIT);
+          setView("compare");
+          setEditing(false);
+        }
         setError(null);
       } catch (problem) {
+        if (request !== requests.current[slot]) return;
         setError(messageFrom(problem));
       }
     },
@@ -88,7 +103,8 @@ export function Playground() {
     let stale = false;
     loadEntry(LIBRARY[0])
       .then((picture) => {
-        if (!stale) setOriginal({ picture, entry: LIBRARY[0] });
+        if (!stale && !requests.current.first) setOriginal({ picture, entry: LIBRARY[0] });
+        else URL.revokeObjectURL(picture.url);
         return hashLibrary(() => stale);
       })
       .then((hashed) => {
@@ -103,13 +119,13 @@ export function Playground() {
   }, []);
 
   useEffect(() => {
-    if (!original) return;
+    if (!base || isUntouched(edit)) return;
     let stale = false;
     const timer = setTimeout(() => {
-      applyEdit(original.picture, edit)
+      applyEdit(base.picture, edit)
         .then((picture) => {
           if (stale) URL.revokeObjectURL(picture.url);
-          else setEdited(picture);
+          else setEdited({ of: base.picture, picture });
         })
         .catch((problem) => {
           if (!stale) setError(messageFrom(problem));
@@ -119,7 +135,11 @@ export function Playground() {
       stale = true;
       clearTimeout(timer);
     };
-  }, [original, edit]);
+  }, [base, edit]);
+
+  useEffect(() => {
+    if (edited) return () => URL.revokeObjectURL(edited.picture.url);
+  }, [edited]);
 
   // Search and the stress test both show the original's edited copies.
   const needsReposts = view !== "compare";
@@ -151,25 +171,17 @@ export function Playground() {
     }
   }
 
-  function changeSource(next: Source) {
-    setSource(next);
-    if (next === "other" && !other) void choose(loadEntry(START_OTHER), START_OTHER, setOther);
-  }
-
   const openEdit = useCallback((next: Edit) => {
+    requests.current.second++;
+    setSecond(null);
     setEdit(next);
-    setSource("edit");
     setView("compare");
+    setEditing(false);
+    setError(null);
   }, []);
 
   const openEntry = useCallback(
-    (entry: LibraryEntry) => {
-      void choose(loadEntry(entry), entry, (chosen) => {
-        setOther(chosen);
-        setSource("other");
-        setView("compare");
-      });
-    },
+    (entry: LibraryEntry) => void choose("search", loadEntry(entry), entry),
     [choose],
   );
 
@@ -182,12 +194,16 @@ export function Playground() {
     [pairs],
   );
 
-  const candidate = source === "edit" ? edited : (other?.picture ?? null);
+  // While a new edit renders, the last edited picture stays up. Falling back to the unedited
+  // picture would show a perfect match for a moment.
+  const candidate = isUntouched(edit) ? base?.picture : edited?.picture;
+  // That last picture was edited from a different one: dim the results until the new edit lands.
+  const stale = !isUntouched(edit) && !!edited && edited.of !== base?.picture && !error;
   const originalPrints = useMemo(() => original && fingerprint(original.picture), [original]);
   const candidatePrints = useMemo(() => candidate && fingerprint(candidate), [candidate]);
 
   return (
-    <div className="flex-1 flex flex-col">
+    <div className={`flex flex-col ${view === "compare" ? "flex-1 lg:flex-none lg:h-dvh" : "flex-1"}`}>
       <header className="min-h-11 px-4 py-1.5 border-b border-zinc-800/90 bg-zinc-950 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
         <h1 className="text-sm font-semibold tracking-tight">Perceptual Hash Playground</h1>
         <div className="flex items-center gap-2">
@@ -215,28 +231,30 @@ export function Playground() {
       <main
         className={
           view === "compare"
-            ? "flex-1 grid content-start lg:content-stretch lg:grid-cols-[300px_minmax(0,1fr)] bg-zinc-950"
+            ? "flex-1 min-h-0 grid content-start lg:content-stretch lg:grid-cols-[300px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] bg-zinc-950"
             : "flex-1 flex flex-col lg:flex-row gap-3 p-3"
         }
       >
         <aside
           className={
             view === "compare"
-              ? "min-w-0 bg-[#141416] border-zinc-800 border-b lg:border-b-0 lg:border-r"
+              ? "min-w-0 min-h-0 lg:overflow-y-auto bg-[#141416] border-zinc-800 border-b lg:border-b-0 lg:border-r"
               : "w-full lg:w-[300px] shrink-0"
           }
         >
           {view === "compare" && originalPrints && candidatePrints && (
-            <MethodPicker
-              original={originalPrints}
-              candidate={candidatePrints}
-              cutoffs={cutoffs}
-              selected={algorithmId}
-              onSelect={(id) => {
-                setAlgorithmId(id);
-                setEditing(false);
-              }}
-            />
+            <div className={`transition-opacity ${stale ? "opacity-40" : ""}`}>
+              <MethodPicker
+                original={originalPrints}
+                candidate={candidatePrints}
+                cutoffs={cutoffs}
+                selected={algorithmId}
+                onSelect={(id) => {
+                  setAlgorithmId(id);
+                  setEditing(false);
+                }}
+              />
+            </div>
           )}
           {view === "compare" && (
             <button
@@ -261,43 +279,41 @@ export function Playground() {
             }
           >
             {view !== "stress" && (
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-200">Original</span>
-                <PicturePicker
-                  label="Original"
-                  picture={original?.picture ?? null}
-                  entry={original?.entry ?? null}
-                  onPick={(entry) => void choose(loadEntry(entry), entry, setOriginal)}
-                  onUpload={(file) => void choose(loadPicture(file, file.name), null, setOriginal)}
-                />
-              </div>
+              <PicturePicker
+                label="Picture 1"
+                picture={original?.picture ?? null}
+                entry={original?.entry ?? null}
+                onPick={(entry) => void choose("first", loadEntry(entry), entry)}
+                onUpload={(file) => void choose("first", loadPicture(file, file.name), null)}
+              />
             )}
 
             {view === "compare" && (
               <>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-zinc-200">Candidate</span>
-                  <Segmented
-                    label="Candidate"
-                    value={source}
-                    onChange={changeSource}
-                    options={[
-                      { id: "edit", label: "Edited copy" },
-                      { id: "other", label: "Other picture" },
-                    ]}
-                  />
-                </div>
-                {source === "edit" ? (
-                  <EditControls edit={edit} onChange={setEdit} />
-                ) : (
+                <div className="flex items-center gap-1">
                   <PicturePicker
-                    label="Candidate"
-                    picture={other?.picture ?? null}
-                    entry={other?.entry ?? null}
-                    onPick={(entry) => void choose(loadEntry(entry), entry, setOther)}
-                    onUpload={(file) => void choose(loadPicture(file, file.name), null, setOther)}
+                    label="Picture 2"
+                    picture={base?.picture ?? null}
+                    entry={base?.entry ?? null}
+                    onPick={(entry) => void choose("second", loadEntry(entry), entry)}
+                    onUpload={(file) => void choose("second", loadPicture(file, file.name), null)}
                   />
-                )}
+                  <button
+                    type="button"
+                    aria-label="Link Picture 2 to Picture 1"
+                    aria-pressed={!second}
+                    title={second ? "Link to Picture 1" : "Unlink from Picture 1"}
+                    disabled={!original}
+                    onClick={() => {
+                      requests.current.second++;
+                      setSecond(second ? null : original);
+                    }}
+                    className="p-2 rounded-md border border-zinc-800 text-zinc-400 hover:border-zinc-600 aria-pressed:border-amber-400/60 aria-pressed:text-amber-300 aria-pressed:bg-amber-400/10"
+                  >
+                    {second ? <Unlink2 size={16} /> : <Link2 size={16} />}
+                  </button>
+                </div>
+                <EditControls edit={edit} onChange={setEdit} />
               </>
             )}
 
@@ -346,7 +362,12 @@ export function Playground() {
           </div>
         </aside>
 
-        <div className="flex-1 min-w-0 flex flex-col gap-3">
+        <div
+          aria-busy={stale}
+          className={`flex-1 min-w-0 flex flex-col gap-3 transition-opacity ${stale ? "opacity-40" : ""} ${
+            view === "compare" ? "min-h-0 lg:overflow-y-auto lg:[scrollbar-gutter:stable]" : ""
+          }`}
+        >
           {view === "compare" && error && (
             <p role="alert" className="px-4 pt-3 text-sm text-red-300">
               {error}

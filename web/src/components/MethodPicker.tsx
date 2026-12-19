@@ -47,10 +47,6 @@ function Mark({ matches, className }: { matches: boolean; className: string }) {
   );
 }
 
-/**
- * Every method's verdict at a glance. The marks fill their rows and touch, so the six read
- * as one green and red strip down the left. Pick a method to open it.
- */
 export function MethodPicker({
   original,
   candidate,
@@ -81,12 +77,13 @@ export function MethodPicker({
       <p aria-live="polite" className="sr-only">
         {rows.filter((row) => row.matches).length} of {rows.length} methods match
       </p>
-      {rows.map(({ algorithm, matches }) => {
+      {rows.map(({ algorithm, matches }, i) => {
+        const startGroup = i > 0 && algorithm.kind !== rows[i - 1].algorithm.kind;
         const active = selected === algorithm.id;
         return (
           <div
             key={algorithm.id}
-            className={`relative flex rounded-sm ${active ? "bg-zinc-700" : "hover:bg-zinc-800"}`}
+            className={`relative flex rounded-sm ${startGroup ? "method-break" : ""} ${active ? "bg-zinc-700" : "hover:bg-zinc-800"}`}
           >
             <button
               type="button"
