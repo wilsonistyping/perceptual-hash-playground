@@ -187,7 +187,7 @@ export function Playground() {
   const candidatePrints = useMemo(() => candidate && fingerprint(candidate), [candidate]);
 
   return (
-    <div className="flex-1 flex flex-col">
+    <div className={`flex flex-col ${view === "compare" ? "flex-1 lg:flex-none lg:h-dvh" : "flex-1"}`}>
       <header className="min-h-11 px-4 py-1.5 border-b border-zinc-800/90 bg-zinc-950 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
         <h1 className="text-sm font-semibold tracking-tight">Perceptual Hash Playground</h1>
         <div className="flex items-center gap-2">
@@ -215,14 +215,14 @@ export function Playground() {
       <main
         className={
           view === "compare"
-            ? "flex-1 grid content-start lg:content-stretch lg:grid-cols-[300px_minmax(0,1fr)] bg-zinc-950"
+            ? "flex-1 min-h-0 grid content-start lg:content-stretch lg:grid-cols-[300px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] bg-zinc-950"
             : "flex-1 flex flex-col lg:flex-row gap-3 p-3"
         }
       >
         <aside
           className={
             view === "compare"
-              ? "min-w-0 bg-[#141416] border-zinc-800 border-b lg:border-b-0 lg:border-r"
+              ? "min-w-0 min-h-0 lg:overflow-y-auto bg-[#141416] border-zinc-800 border-b lg:border-b-0 lg:border-r"
               : "w-full lg:w-[300px] shrink-0"
           }
         >
@@ -346,7 +346,11 @@ export function Playground() {
           </div>
         </aside>
 
-        <div className="flex-1 min-w-0 flex flex-col gap-3">
+        <div
+          className={`flex-1 min-w-0 flex flex-col gap-3 ${
+            view === "compare" ? "min-h-0 lg:overflow-y-auto lg:[scrollbar-gutter:stable]" : ""
+          }`}
+        >
           {view === "compare" && error && (
             <p role="alert" className="px-4 pt-3 text-sm text-red-300">
               {error}
