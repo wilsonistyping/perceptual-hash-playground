@@ -132,7 +132,7 @@ export function EditControls({ edit, onChange }: EditControlsProps) {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-6 gap-y-3 px-1.5 my-1">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 px-1">
         {SLIDERS.map((slider) => (
           <IntervalSlider
             key={slider.key}

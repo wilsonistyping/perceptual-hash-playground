@@ -42,8 +42,8 @@ export function MethodPicker({
   const judged = rows.filter((row) => row.matches !== null);
 
   return (
-    <section aria-label="Methods" className="border-b border-zinc-800 px-3 pt-3 pb-3">
-      <div className="flex items-center gap-3 px-1 mb-2 text-xs text-zinc-300">
+    <section aria-label="Methods" className="border-b border-zinc-800 p-2">
+      <div className="flex items-center gap-3 px-1 mb-1 text-xs text-zinc-300">
         <h2 className="mr-auto text-sm font-semibold text-zinc-100">Methods</h2>
         <span className="flex items-center gap-1">
           <Check size={15} className="text-good" />
@@ -69,11 +69,11 @@ export function MethodPicker({
               type="button"
               aria-pressed={active}
               onClick={() => onSelect(algorithm.id)}
-              className="flex-1 flex items-center gap-3 h-9 text-sm font-medium pl-1"
+              className="flex-1 flex items-center gap-2.5 h-7 text-sm font-medium pl-1"
             >
               <span
                 aria-hidden="true"
-                className={`w-5 h-7 grid place-items-center rounded-xs text-zinc-950 ${
+                className={`w-5 h-5 grid place-items-center rounded-xs text-zinc-950 ${
                   matches === null ? "bg-zinc-500" : matches ? "bg-good" : "bg-bad"
                 }`}
               >

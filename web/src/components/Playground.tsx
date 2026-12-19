@@ -259,7 +259,7 @@ export function Playground() {
       <main
         className={
           view === "compare"
-            ? "flex-1 grid content-start lg:content-stretch lg:grid-cols-[336px_minmax(0,1fr)] bg-zinc-950"
+            ? "flex-1 grid content-start lg:content-stretch lg:grid-cols-[300px_minmax(0,1fr)] bg-zinc-950"
             : "flex-1 flex flex-col lg:flex-row gap-3 p-3"
         }
       >
@@ -285,7 +285,7 @@ export function Playground() {
           {view === "compare" && (
             <button
               type="button"
-              className="w-full flex items-center gap-2 px-4 py-3 text-sm lg:hidden"
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm lg:hidden"
               aria-expanded={editing}
               onClick={() => setEditing(!editing)}
             >
@@ -300,7 +300,7 @@ export function Playground() {
           <div
             className={
               view === "compare"
-                ? `px-4 pb-4 lg:pt-4 flex-col gap-3 ${editing ? "flex" : "hidden lg:flex"}`
+                ? `px-3 pb-3 lg:pt-2.5 flex-col gap-2.5 ${editing ? "flex" : "hidden lg:flex"}`
                 : "rounded-md bg-zinc-950 border border-zinc-800/90 p-2.5 flex flex-col gap-2.5"
             }
           >

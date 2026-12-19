@@ -38,8 +38,8 @@ export function TracePanel(props: TracePanelProps) {
   const pair = { original, candidate };
   return (
     <section className={styles.panel} aria-label={algorithm.name}>
-      <div className="flex items-center flex-wrap gap-x-5 gap-y-2">
-        <h2 className="text-[28px] leading-tight font-semibold tracking-tight">{algorithm.name}</h2>
+      <div className="flex items-center flex-wrap gap-x-4 gap-y-1">
+        <h2 className="text-xl leading-tight font-semibold tracking-tight">{algorithm.name}</h2>
         {value === null ? <ModelLoader /> : <Verdict matches={value <= props.cutoff} />}
       </div>
       {value !== null && (
@@ -71,7 +71,7 @@ function Result({
 
   if (algorithm.kind === "file") {
     return (
-      <p className="mt-3 text-sm text-zinc-300">
+      <p className="mt-1.5 text-sm text-zinc-300">
         {value === 0
           ? "The file fingerprints are identical."
           : `${value} of 256 bits differ. Even a one-byte edit can change half the bits.`}
@@ -80,8 +80,8 @@ function Result({
   }
 
   return (
-    <div className="mt-4 pb-5 border-b border-zinc-800">
-      <div className="flex flex-wrap items-baseline gap-x-7 gap-y-1 text-[13px] text-zinc-300">
+    <div className="mt-2 pb-2 border-b border-zinc-800">
+      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-0.5 text-[13px] text-zinc-300">
         <span className="inline-flex items-center gap-2">
           <span className="size-2.5 rounded-full bg-zinc-100" />
           Distance
@@ -102,7 +102,7 @@ function Result({
           </span>
         )}
       </div>
-      <div aria-hidden="true" className="relative mx-2 mt-2 h-10 text-xs font-mono text-zinc-400">
+      <div aria-hidden="true" className="relative mx-2 mt-1 h-9 text-xs font-mono text-zinc-400">
         <div className="absolute inset-x-0 top-3 h-px bg-zinc-600" />
         {range && (
           <div
@@ -235,11 +235,11 @@ function Stages({
 
 function FileTrace(pair: Pair) {
   return (
-    <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-6 border-t border-zinc-800 pt-5">
+    <div className="mt-3 grid grid-cols-2 gap-3 border-t border-zinc-800 pt-3">
       {[pair.original, pair.candidate].map((picture, i) => (
         <section key={i}>
           <h3 className="text-sm font-semibold">{labels[i]}</h3>
-          <div className="bg-zinc-900 my-3">
+          <div className="bg-zinc-900 my-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               className="w-full h-[min(57cqw,380px)] object-contain"
@@ -433,7 +433,7 @@ function Sample({ sampled, label }: { sampled: BitHash["sampled"]; label: string
 
 function Selection({ title, values }: { title: string; values: string[] }) {
   return (
-    <div className="mt-6 pt-4 border-t border-zinc-800 flex flex-wrap items-center gap-y-2 gap-x-7 text-[13px]">
+    <div className="mt-3 pt-2 border-t border-zinc-800 flex flex-wrap items-center gap-y-1 gap-x-5 text-[13px]">
       <span className="inline-flex items-center gap-2 font-medium">
         <span className="size-3 border-2 border-amber-400" />
         {title}
@@ -510,7 +510,7 @@ function GridTrace({
         values={[a, b].map((hash) => explainAnswer(algorithm, hash, index))}
       />
       {(where || turned) && (
-        <p className="mt-3 text-[13px] text-zinc-300">
+        <p className="mt-1.5 text-[13px] text-zinc-300">
           {where} {turned && `Matches when ${turned.name} at distance ${turned.distance}.`}
         </p>
       )}
