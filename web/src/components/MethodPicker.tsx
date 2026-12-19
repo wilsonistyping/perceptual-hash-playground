@@ -19,7 +19,10 @@ interface MethodPickerProps {
   onSelect: (id: AlgorithmId) => void;
 }
 
-/** Every method's verdict at a glance: a green bar for a match, red for none. Pick one to open it. */
+/**
+ * Every method's verdict at a glance. The marks fill their rows and touch, so the seven read
+ * as one green and red strip down the left. Pick a method to open it.
+ */
 export function MethodPicker({
   original,
   candidate,
@@ -69,11 +72,11 @@ export function MethodPicker({
               type="button"
               aria-pressed={active}
               onClick={() => onSelect(algorithm.id)}
-              className="flex-1 flex items-center gap-2.5 h-7 text-sm font-medium pl-1"
+              className="flex-1 flex items-center gap-2.5 h-7 text-sm font-medium"
             >
               <span
                 aria-hidden="true"
-                className={`w-5 h-5 grid place-items-center rounded-xs text-zinc-950 ${
+                className={`w-5 self-stretch grid place-items-center text-zinc-950 ${
                   matches === null ? "bg-zinc-500" : matches ? "bg-good" : "bg-bad"
                 }`}
               >
