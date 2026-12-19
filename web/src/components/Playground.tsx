@@ -58,7 +58,7 @@ export function Playground() {
   const [second, setSecond] = useState<Chosen | null>(null);
   const base = second ?? original;
   const [edit, setEdit] = useState<Edit>(START_EDIT);
-  const [edited, setEdited] = useState<Picture | null>(null);
+  const [edited, setEdited] = useState<{ of: Picture; picture: Picture } | null>(null);
   const requests = useRef({ first: 0, second: 0 });
   const [algorithmId, setAlgorithmId] = useState<AlgorithmId>("phash");
   const [cutoffs, setCutoffs] = useState<Cutoffs>(DEFAULT_CUTOFFS);
@@ -125,7 +125,7 @@ export function Playground() {
       applyEdit(base.picture, edit)
         .then((picture) => {
           if (stale) URL.revokeObjectURL(picture.url);
-          else setEdited(picture);
+          else setEdited({ of: base.picture, picture });
         })
         .catch((problem) => {
           if (!stale) setError(messageFrom(problem));
@@ -138,7 +138,7 @@ export function Playground() {
   }, [base, edit]);
 
   useEffect(() => {
-    if (edited) return () => URL.revokeObjectURL(edited.url);
+    if (edited) return () => URL.revokeObjectURL(edited.picture.url);
   }, [edited]);
 
   // Search and the stress test both show the original's edited copies.
@@ -196,7 +196,9 @@ export function Playground() {
 
   // While a new edit renders, the last edited picture stays up. Falling back to the unedited
   // picture would show a perfect match for a moment.
-  const candidate = isUntouched(edit) ? base?.picture : edited;
+  const candidate = isUntouched(edit) ? base?.picture : edited?.picture;
+  // That last picture was edited from a different one: dim the results until the new edit lands.
+  const stale = !isUntouched(edit) && !!edited && edited.of !== base?.picture && !error;
   const originalPrints = useMemo(() => original && fingerprint(original.picture), [original]);
   const candidatePrints = useMemo(() => candidate && fingerprint(candidate), [candidate]);
 
@@ -241,16 +243,18 @@ export function Playground() {
           }
         >
           {view === "compare" && originalPrints && candidatePrints && (
-            <MethodPicker
-              original={originalPrints}
-              candidate={candidatePrints}
-              cutoffs={cutoffs}
-              selected={algorithmId}
-              onSelect={(id) => {
-                setAlgorithmId(id);
-                setEditing(false);
-              }}
-            />
+            <div className={`transition-opacity ${stale ? "opacity-40" : ""}`}>
+              <MethodPicker
+                original={originalPrints}
+                candidate={candidatePrints}
+                cutoffs={cutoffs}
+                selected={algorithmId}
+                onSelect={(id) => {
+                  setAlgorithmId(id);
+                  setEditing(false);
+                }}
+              />
+            </div>
           )}
           {view === "compare" && (
             <button
@@ -359,7 +363,8 @@ export function Playground() {
         </aside>
 
         <div
-          className={`flex-1 min-w-0 flex flex-col gap-3 ${
+          aria-busy={stale}
+          className={`flex-1 min-w-0 flex flex-col gap-3 transition-opacity ${stale ? "opacity-40" : ""} ${
             view === "compare" ? "min-h-0 lg:overflow-y-auto lg:[scrollbar-gutter:stable]" : ""
           }`}
         >
