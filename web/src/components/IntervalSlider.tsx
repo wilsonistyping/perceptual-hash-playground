@@ -35,7 +35,9 @@ export function IntervalSlider({
   }
 
   const labelSet = new Set(labeledValues);
-  const pct = ((value - min) / (max - min)) * 100;
+  const at = (v: number) => ((v - min) / (max - min)) * 100;
+  // A range that crosses zero fills outward from zero, so no change shows as no fill.
+  const origin = min < 0 && max > 0 ? 0 : min;
   const renderTick = formatTick ?? formatValue;
 
   return (
@@ -54,7 +56,10 @@ export function IntervalSlider({
           <div className="mx-[7px] flex-1 h-[2px] bg-zinc-700 rounded-full overflow-hidden">
             <div
               className="h-full bg-amber-400"
-              style={{ width: `${pct}%` }}
+              style={{
+                marginLeft: `${at(Math.min(origin, value))}%`,
+                width: `${Math.abs(at(value) - at(origin))}%`,
+              }}
             />
           </div>
 
