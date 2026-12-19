@@ -35,8 +35,24 @@ const SLIDERS: {
   format: (value: number) => string;
   tick?: (value: number) => string;
 }[] = [
-  { key: "crop", label: "Crop", min: 0, max: 60, step: 5, labels: [0, 20, 40, 60], format: (v) => `${v}%` },
-  { key: "tilt", label: "Tilt", min: 0, max: 30, step: 1, labels: [0, 10, 20, 30], format: (v) => `${v}°` },
+  {
+    key: "crop",
+    label: "Crop",
+    min: 0,
+    max: 60,
+    step: 5,
+    labels: [0, 20, 40, 60],
+    format: (v) => `${v}%`,
+  },
+  {
+    key: "tilt",
+    label: "Tilt",
+    min: 0,
+    max: 30,
+    step: 1,
+    labels: [0, 10, 20, 30],
+    format: (v) => `${v}°`,
+  },
   {
     key: "brightness",
     label: "Brightness",
@@ -47,8 +63,25 @@ const SLIDERS: {
     format: (v) => `${v > 0 ? "+" : ""}${v}%`,
     tick: String,
   },
-  { key: "blur", label: "Blur", min: 0, max: 20, step: 1, labels: [0, 5, 10, 15, 20], format: (v) => `${v} px`, tick: String },
-  { key: "size", label: "Size", min: 10, max: 100, step: 10, labels: [10, 40, 70, 100], format: (v) => `${v}%` },
+  {
+    key: "blur",
+    label: "Blur",
+    min: 0,
+    max: 20,
+    step: 1,
+    labels: [0, 5, 10, 15, 20],
+    format: (v) => `${v} px`,
+    tick: String,
+  },
+  {
+    key: "size",
+    label: "Size",
+    min: 10,
+    max: 100,
+    step: 10,
+    labels: [10, 40, 70, 100],
+    format: (v) => `${v}%`,
+  },
   {
     key: "jpeg",
     label: "JPEG quality",
@@ -99,22 +132,24 @@ export function EditControls({ edit, onChange }: EditControlsProps) {
         </button>
       </div>
 
-      {SLIDERS.map((slider) => (
-        <IntervalSlider
-          key={slider.key}
-          id={`edit-${slider.key}`}
-          label={slider.label}
-          value={edit[slider.key]}
-          min={slider.min}
-          max={slider.max}
-          step={slider.step}
-          labeledValues={slider.labels}
-          formatValue={slider.format}
-          formatTick={slider.tick}
-          onChange={(value) => onChange({ ...edit, [slider.key]: value })}
-          className="w-full"
-        />
-      ))}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 px-1">
+        {SLIDERS.map((slider) => (
+          <IntervalSlider
+            key={slider.key}
+            id={`edit-${slider.key}`}
+            label={slider.label}
+            value={edit[slider.key]}
+            min={slider.min}
+            max={slider.max}
+            step={slider.step}
+            labeledValues={slider.labels}
+            formatValue={slider.format}
+            formatTick={slider.tick}
+            onChange={(value) => onChange({ ...edit, [slider.key]: value })}
+            className="w-full"
+          />
+        ))}
+      </div>
 
       <button
         type="button"

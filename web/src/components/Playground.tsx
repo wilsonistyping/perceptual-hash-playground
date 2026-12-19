@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { HelpCircle } from "lucide-react";
+import { HelpCircle, SlidersHorizontal, ChevronDown } from "lucide-react";
 import {
   ALGORITHMS,
   algorithmById,
+  between,
   DEFAULT_CUTOFFS,
   mathPrints,
   type AlgorithmId,
@@ -18,11 +19,11 @@ import {
   makeReposts,
   mergeStress,
   pairDistances,
-  relation,
   runStressTest,
   usualRange,
   type Hashed,
   type LibraryEntry,
+  type Ranges,
   type Repost,
   type StressResults,
 } from "@/lib/library";
@@ -31,7 +32,7 @@ import { loadPicture, type Picture } from "@/lib/picture";
 import { CutoffSlider } from "./CutoffSlider";
 import { EditControls } from "./EditControls";
 import { GuideDrawer } from "./GuideDrawer";
-import { MethodTable, type Ranges } from "./MethodTable";
+import { MethodPicker } from "./MethodPicker";
 import { PicturePicker } from "./PicturePicker";
 import { SearchControls, SearchView } from "./SearchView";
 import { Segmented } from "./Segmented";
@@ -72,6 +73,7 @@ export function Playground() {
     byRepost: StressResults;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   // Everything hashed in bulk is hashed again once DINOHash's model arrives.
   const modelReady = useModel().status === "ready";
@@ -173,6 +175,7 @@ export function Playground() {
 
   function changeView(next: View) {
     setView(next);
+    setEditing(false);
     setError(null);
     if (next === "stress") setStressOpened(true);
   }
@@ -219,16 +222,13 @@ export function Playground() {
     candidate: useLearned(candidate),
   };
   const originalPrints = useMemo(
-    () =>
-      original && { ...mathPrints(original.picture), dinohash: learned.original?.bits ?? null },
+    () => original && { ...mathPrints(original.picture), dinohash: learned.original?.bits ?? null },
     [original, learned.original],
   );
   const candidatePrints = useMemo(
     () => candidate && { ...mathPrints(candidate), dinohash: learned.candidate?.bits ?? null },
     [candidate, learned.candidate],
   );
-  const known =
-    original?.entry && other?.entry ? relation(original.entry, other.entry) : null;
 
   return (
     <div className="flex-1 flex flex-col">
@@ -256,9 +256,54 @@ export function Playground() {
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col lg:flex-row gap-3 p-3">
-        <aside className="w-full lg:w-[300px] shrink-0">
-          <div className="rounded-md bg-zinc-950 border border-zinc-800/90 p-2.5 flex flex-col gap-2.5">
+      <main
+        className={
+          view === "compare"
+            ? "flex-1 grid content-start lg:content-stretch lg:grid-cols-[300px_minmax(0,1fr)] bg-zinc-950"
+            : "flex-1 flex flex-col lg:flex-row gap-3 p-3"
+        }
+      >
+        <aside
+          className={
+            view === "compare"
+              ? "min-w-0 bg-[#141416] border-zinc-800 border-b lg:border-b-0 lg:border-r"
+              : "w-full lg:w-[300px] shrink-0"
+          }
+        >
+          {view === "compare" && originalPrints && candidatePrints && (
+            <MethodPicker
+              original={originalPrints}
+              candidate={candidatePrints}
+              cutoffs={cutoffs}
+              selected={algorithmId}
+              onSelect={(id) => {
+                setAlgorithmId(id);
+                setEditing(false);
+              }}
+            />
+          )}
+          {view === "compare" && (
+            <button
+              type="button"
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm lg:hidden"
+              aria-expanded={editing}
+              onClick={() => setEditing(!editing)}
+            >
+              <SlidersHorizontal size={16} />
+              Pictures
+              <span className="ml-auto truncate text-zinc-400 text-xs">
+                {original?.picture.name} / {candidate?.name}
+              </span>
+              <ChevronDown size={16} className={editing ? "rotate-180" : ""} />
+            </button>
+          )}
+          <div
+            className={
+              view === "compare"
+                ? `px-3 pb-3 lg:pt-2.5 flex-col gap-2.5 ${editing ? "flex" : "hidden lg:flex"}`
+                : "rounded-md bg-zinc-950 border border-zinc-800/90 p-2.5 flex flex-col gap-2.5"
+            }
+          >
             {view !== "stress" && (
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-zinc-200">Original</span>
@@ -334,7 +379,7 @@ export function Playground() {
               </>
             )}
 
-            {error && (
+            {error && view !== "compare" && (
               <p
                 role="alert"
                 className="p-2 rounded-md bg-red-950/60 border border-red-900/80 text-xs text-red-200"
@@ -346,26 +391,22 @@ export function Playground() {
         </aside>
 
         <div className="flex-1 min-w-0 flex flex-col gap-3">
+          {view === "compare" && error && (
+            <p role="alert" className="px-4 pt-3 text-sm text-red-300">
+              {error}
+            </p>
+          )}
           {view === "compare" && original && originalPrints && candidate && candidatePrints && (
-            <>
-              <MethodTable
-                original={originalPrints}
-                candidate={candidatePrints}
-                relation={source === "edit" ? "copy" : known}
-                cutoffs={cutoffs}
-                ranges={ranges}
-                selected={algorithmId}
-                onSelect={setAlgorithmId}
-              />
-              <TracePanel
-                algorithm={algorithmById[algorithmId]}
-                original={original.picture}
-                candidate={candidate}
-                learned={learned}
-                cutoff={cutoffs[algorithmId]}
-                range={ranges[algorithmId]}
-              />
-            </>
+            <TracePanel
+              key={algorithmId}
+              algorithm={algorithmById[algorithmId]}
+              original={original.picture}
+              candidate={candidate}
+              learned={learned}
+              value={between(algorithmById[algorithmId], originalPrints, candidatePrints)}
+              cutoff={cutoffs[algorithmId]}
+              range={ranges[algorithmId]}
+            />
           )}
           {view === "search" && originalPrints && (
             <SearchView

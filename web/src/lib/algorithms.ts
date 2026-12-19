@@ -15,8 +15,6 @@ export type AlgorithmId = "sha256" | "color" | "ahash" | "dhash" | "phash" | "pd
 interface Base {
   id: AlgorithmId;
   name: string;
-  /** What the method looks at, in a few words. */
-  reads: string;
   /** How it works, for someone who has never met it. */
   method: string;
   /** What it is blind to. */
@@ -61,10 +59,9 @@ export const ALGORITHMS: Algorithm[] = [
     id: "sha256",
     kind: "file",
     name: "SHA-256",
-    reads: "Every byte of the file",
     method:
-      "Scrambles the file's bytes into 256 bits. Changing a single byte changes about half of them, so two files either match exactly or look unrelated.",
-    weakness: "any re-save, even one nobody can see",
+      "Calculates a 256-bit fingerprint from the file's bytes. Only an exact match counts.",
+    weakness: "Saving the same picture as a new JPEG can change about half the bits.",
     size: 256,
     defaultCutoff: 0,
     cutoff: null,
@@ -73,10 +70,9 @@ export const ALGORITHMS: Algorithm[] = [
     id: "color",
     kind: "color",
     name: "Average color",
-    reads: "One color for the whole picture",
     method:
-      "Averages every pixel into one color, then measures how far apart two colors are. Black to white is 441.",
-    weakness: "recoloring, and unrelated pictures that share a palette",
+      "Averages the red, green and blue channels, then measures the distance between the two colors. Black and white are 441 units apart.",
+    weakness: "Unrelated pictures can share an average color.",
     size: 441,
     defaultCutoff: 20,
     cutoff: { max: 100, step: 5, labels: [0, 25, 50, 75, 100] },
@@ -86,10 +82,9 @@ export const ALGORITHMS: Algorithm[] = [
     kind: "areas",
     span: 1,
     name: "aHash",
-    reads: "Which areas are brighter than average",
     method:
-      "Shrinks the picture to 8×8 gray squares. Each bit says whether a square is brighter than the average of all 64.",
-    weakness: "cropping, and unrelated pictures lit the same way",
+      "Compares each of 64 gray squares with the picture's average brightness. Brighter squares get a 1.",
+    weakness: "Different pictures with similar lighting can match.",
     size: 64,
     defaultCutoff: 10,
     cutoff: BITS_64,
@@ -100,10 +95,9 @@ export const ALGORITHMS: Algorithm[] = [
     kind: "areas",
     span: 2,
     name: "dHash",
-    reads: "Where it gets brighter, left to right",
     method:
-      "Shrinks the picture to 9×8 gray squares. Each bit says whether a square is brighter than the one on its left.",
-    weakness: "mirroring, and flat areas such as clear sky",
+      "Compares neighboring squares in each row of a 9×8 grid. The bit is 1 when the right square is brighter.",
+    weakness: "Mirroring reverses the comparisons.",
     size: 64,
     defaultCutoff: 10,
     cutoff: BITS_64,
@@ -114,10 +108,9 @@ export const ALGORITHMS: Algorithm[] = [
     kind: "waves",
     firstWave: 0,
     name: "pHash",
-    reads: "The 64 broadest light and dark patterns",
     method:
-      "Describes the picture as a mix of light and dark waves. Each bit says whether one of the 64 broadest waves is stronger than the median.",
-    weakness: "cropping and turning",
+      "Measures 64 patterns of light and dark in a 32×32 image. A wave stronger than the median gets a 1.",
+    weakness: "Cropping or rotating shifts the patterns.",
     size: 64,
     defaultCutoff: 10,
     cutoff: BITS_64,
@@ -128,10 +121,9 @@ export const ALGORITHMS: Algorithm[] = [
     kind: "waves",
     firstWave: 1,
     name: "PDQ",
-    reads: "256 light and dark patterns",
     method:
-      "pHash's idea with four times the detail. Meta published it in 2019 for matching known harmful images, with 31 as the suggested cutoff.",
-    weakness: "cropping and turning",
+      "Blurs the picture, samples it at 64×64 and measures 256 wave patterns. A wave stronger than the median gets a 1.",
+    weakness: "Cropping or rotating shifts the patterns.",
     size: 256,
     defaultCutoff: 31,
     cutoff: { max: 64, step: 1, labels: [0, 16, 31, 48, 64] },
@@ -141,10 +133,9 @@ export const ALGORITHMS: Algorithm[] = [
     id: "dinohash",
     kind: "learned",
     name: "DINOHash",
-    reads: "96 features a neural network learned",
     method:
-      "Runs the picture through DINOv2, a neural network, which scores 96 features of what it shows. Each bit says whether a score is above zero. Published in 2025 and trained to hold steady through crops and edits.",
-    weakness: "different pictures of the same subject",
+      "A neural network scores 96 features of the picture. Each score of zero or more gives a 1.",
+    weakness: "Different pictures of the same subject can match.",
     size: 96,
     // Unrelated library pictures start at 24.
     defaultCutoff: 20,

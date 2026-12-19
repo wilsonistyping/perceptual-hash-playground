@@ -46,13 +46,13 @@ async function fetchModel(url: string, cacheName: string): Promise<Uint8Array> {
 }
 
 async function load(modelUrl: string, cacheName: string) {
-  // The runtime warns about every model whose shape arithmetic stays on the processor.
-  ort.env.logLevel = "error";
   const model = await fetchModel(modelUrl, cacheName);
+  // Errors only: the runtime warns about every model whose shape arithmetic stays on the processor.
+  const quiet = { logSeverityLevel: 3 } as const;
   try {
-    session = await ort.InferenceSession.create(model, { executionProviders: ["webgpu"] });
+    session = await ort.InferenceSession.create(model, { ...quiet, executionProviders: ["webgpu"] });
   } catch {
-    session = await ort.InferenceSession.create(model, { executionProviders: ["wasm"] });
+    session = await ort.InferenceSession.create(model, { ...quiet, executionProviders: ["wasm"] });
   }
 }
 

@@ -1,8 +1,8 @@
-import type { Algorithm, GridAlgorithm } from "./algorithms";
+import type { GridAlgorithm } from "./algorithms";
 import type { BitHash } from "./hash/bits";
 
 /** Where the changed answers sit, if they clearly sit somewhere. */
-function whereChanged(algorithm: GridAlgorithm, a: BitHash, b: BitHash): string | null {
+export function whereChanged(algorithm: GridAlgorithm, a: BitHash, b: BitHash): string | null {
   const { side } = a;
   const changed: [number, number][] = [];
   a.bits.forEach((bit, i) => {
@@ -26,21 +26,6 @@ function whereChanged(algorithm: GridAlgorithm, a: BitHash, b: BitHash): string 
   ];
   const [place, most] = places.reduce((best, next) => (next[1] > best[1] ? next : best));
   return most >= 0.75 ? `Most changes are in the ${place} half.` : null;
-}
-
-export function explainCount(algorithm: Algorithm, distance: number) {
-  return distance === 0
-    ? `All ${algorithm.size} answers are the same.`
-    : `${distance} of ${algorithm.size} answers changed.`;
-}
-
-export function explainBits(algorithm: GridAlgorithm, a: BitHash, b: BitHash, distance: number) {
-  const count = explainCount(algorithm, distance);
-  return [count, distance > 0 && whereChanged(algorithm, a, b)].filter(Boolean).join(" ");
-}
-
-export function explainRange(algorithm: Algorithm, [low, high]: [number, number]) {
-  return `Two unrelated pictures usually land between ${low} and ${high}.`;
 }
 
 /** What one answer says about each picture. */

@@ -20,6 +20,7 @@ import {
 } from "@/lib/library";
 import { useModel } from "@/lib/model";
 import { CutoffSlider } from "./CutoffSlider";
+import { MethodInfo } from "./MethodInfo";
 import { ModelLoader } from "./ModelLoader";
 
 interface SearchControlsProps {
@@ -35,19 +36,23 @@ export function SearchControls({ algorithmId, onAlgorithm, cutoffs, onCutoff }: 
     <div className="flex flex-col gap-3">
       <div role="radiogroup" aria-label="Method" className="flex flex-col">
         {ALGORITHMS.map((option) => (
-          <button
+          <div
             key={option.id}
-            type="button"
-            role="radio"
-            aria-checked={option.id === algorithmId}
-            onClick={() => onAlgorithm(option.id)}
-            className={`px-2 py-1.5 rounded-md text-left transition-colors ${
+            className={`relative flex rounded-md transition-colors ${
               option.id === algorithmId ? "bg-zinc-800" : "hover:bg-zinc-900"
             }`}
           >
-            <span className="block text-xs font-medium text-zinc-100">{option.name}</span>
-            <span className="block text-[11px] text-zinc-400">{option.reads}</span>
-          </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={option.id === algorithmId}
+              onClick={() => onAlgorithm(option.id)}
+              className="flex-1 px-2 py-1.5 text-left text-xs font-medium text-zinc-100"
+            >
+              {option.name}
+            </button>
+            <MethodInfo algorithm={option} />
+          </div>
         ))}
       </div>
       {algorithm.cutoff ? (
@@ -158,6 +163,20 @@ export function SearchView({
   return (
     <div className="flex flex-col gap-3 min-w-0">
       <section className="rounded-md bg-zinc-950 border border-zinc-800/90 p-3">
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-300">
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-good" /> Correct match
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-bad" /> False match
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-zinc-500" /> No match
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-0.5 bg-amber-400" /> Cutoff
+          </span>
+        </div>
         <StripPlot lanes={lanes} cutoff={cutoff} size={algorithm.size} />
       </section>
       <section className="rounded-md bg-zinc-950 border border-zinc-800/90 p-3 flex flex-col gap-3">

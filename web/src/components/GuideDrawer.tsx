@@ -74,7 +74,7 @@ export function GuideDrawer({ open, onClose }: { open: boolean; onClose: () => v
               <div key={algorithm.id}>
                 <dt className="font-medium text-zinc-100">{algorithm.name}</dt>
                 <dd>{algorithm.method}</dd>
-                <dd className="text-zinc-400">Weak spot: {algorithm.weakness}.</dd>
+                <dd className="text-zinc-400">{algorithm.weakness}</dd>
               </div>
             ))}
           </dl>

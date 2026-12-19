@@ -35,6 +35,9 @@ export interface Hashed {
 
 export type Distances = Record<AlgorithmId, number[]>;
 
+/** Where two unrelated pictures usually land under each method, once the library is hashed. */
+export type Ranges = Partial<Record<AlgorithmId, [number, number]>>;
+
 export const emptyDistances = () =>
   Object.fromEntries(ALGORITHMS.map(({ id }) => [id, [] as number[]])) as Distances;
 

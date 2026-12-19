@@ -36,22 +36,17 @@ export function Pixels({
     const density = window.devicePixelRatio || 1;
     const side = Math.round(size * density);
     canvas.width = side;
-    canvas.height = side;
+    canvas.height = Math.round((side * rows) / columns);
     const gap = ruled ? Math.max(1, Math.round((size / columns) * density * 0.08)) : 0;
-    const edge = (i: number, count: number) => Math.round((i * side) / count);
+    const edge = (i: number) => Math.round((i * side) / columns);
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < columns; x++) {
         const color = paint(x, y);
         if (!color) continue;
         context.fillStyle = color;
-        const left = edge(x, columns);
-        const top = edge(y, rows);
-        context.fillRect(
-          left,
-          top,
-          edge(x + 1, columns) - left - gap,
-          edge(y + 1, rows) - top - gap,
-        );
+        const left = edge(x);
+        const top = edge(y);
+        context.fillRect(left, top, edge(x + 1) - left - gap, edge(y + 1) - top - gap);
       }
     }
     if (selected !== null) {
@@ -60,10 +55,10 @@ export function Pixels({
       context.strokeStyle = "#fbbf24";
       context.lineWidth = 2 * density;
       context.strokeRect(
-        edge(x, columns),
-        edge(y, rows),
-        edge(x + 1, columns) - edge(x, columns) - gap,
-        edge(y + 1, rows) - edge(y, rows) - gap,
+        edge(x),
+        edge(y),
+        edge(x + 1) - edge(x) - gap,
+        edge(y + 1) - edge(y) - gap,
       );
     }
   }, [columns, rows, size, paint, ruled, selected]);
@@ -93,7 +88,7 @@ export function Pixels({
       onPointerDown={onSelect && handlePointer}
       onKeyDown={onSelect && handleKey}
       className={`shrink-0 rounded-[3px] ${onSelect ? "cursor-crosshair" : ""}`}
-      style={{ width: size, height: size }}
+      style={{ width: size, height: (size * rows) / columns }}
     />
   );
 }
