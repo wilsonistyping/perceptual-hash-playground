@@ -92,7 +92,7 @@ export function StressView({ cutoffs, byRepost, done, pairs, reposts, onOpen }: 
         aria-valuemax={WORKS.length}
         aria-valuenow={done}
         className={`mb-1 h-1 rounded-full bg-zinc-800 overflow-hidden ${
-          done === WORKS.length ? "hidden" : ""
+          done === WORKS.length ? "invisible" : ""
         }`}
       >
         <div className="h-full bg-amber-400" style={{ width: `${(done / WORKS.length) * 100}%` }} />
