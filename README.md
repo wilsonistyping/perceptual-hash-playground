@@ -12,7 +12,7 @@ Next.js 16, React 19, TypeScript and Tailwind CSS 4. Uploaded pictures stay in y
 
 ## How it works
 
-- **Compare** starts with Picture 2 linked to Picture 1. Edit Picture 2 or choose a different picture. Each method reports a match when the distance is at or below its cutoff. For aHash, dHash, pHash and PDQ, selecting a bit with the pointer or arrow keys highlights its region or wave in both pictures.
+- **Compare** starts with Picture 2 linked to Picture 1. Edit Picture 2 or choose a different picture. Each method reports a match when the distance is at or below its cutoff. Select a bit with the pointer or arrow keys. For aHash and dHash that outlines the bit's region in both pictures and magnifies it. For pHash and PDQ it shows the bit's pattern, which Overlay lays over both pictures.
 - **Search** checks Picture 1 against edited copies and the library. Hover over or focus a result to locate it on the distance plot. Changing the cutoff updates matches, missed copies and false matches.
 - **Stress test** runs 14 edits on 23 distinct works from the 36-picture library. It also compares pairs of library pictures, including other scans of the same work, lookalikes and unrelated pictures. Select an edit cell to open that method and edit in Compare. All three views share cutoffs.
 
