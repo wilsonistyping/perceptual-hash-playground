@@ -12,6 +12,7 @@
    came and went with the height would resize them in a loop. */
 html {
   scrollbar-gutter: stable;
+  color-scheme: dark;
 }
 
 /* Designed range input matching calibrated interval tick marks */
