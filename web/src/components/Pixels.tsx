@@ -66,34 +66,50 @@ export function Pixels({
     }
   }, [columns, rows, size, paint, ruled, selected, span, positions]);
 
-  function handlePointer(event: PointerEvent<HTMLCanvasElement>) {
-    const box = event.currentTarget.getBoundingClientRect();
-    const x = Math.floor(((event.clientX - box.left) / box.width) * columns);
-    const y = Math.floor(((event.clientY - box.top) / box.height) * rows);
-    if (x >= 0 && x < columns && y >= 0 && y < rows) onSelect?.(y * positions + Math.min(x, positions - 1));
-  }
-
-  function handleKey(event: KeyboardEvent<HTMLCanvasElement>) {
-    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -positions, ArrowDown: positions }[event.key];
-    if (!step || selected === null) return;
-    event.preventDefault();
-    const next = selected + step;
-    if (next >= 0 && next < positions * rows) onSelect?.(next);
-  }
-
   return (
     <canvas
       ref={ref}
       role="img"
       aria-label={label}
-      tabIndex={onSelect ? 0 : undefined}
-      onPointerMove={onSelect && handlePointer}
-      onPointerDown={onSelect && handlePointer}
-      onKeyDown={onSelect && handleKey}
+      {...(onSelect && selected !== null && gridEvents(columns, rows, span, selected, onSelect))}
       className={`shrink-0 rounded-[3px] ${onSelect ? "cursor-crosshair" : ""}`}
       style={{ width: size, height: (size * rows) / columns }}
     />
   );
+}
+
+/** A dHash selection starts at the left of two cells, including at the right edge. */
+export function gridEvents(
+  columns: number,
+  rows: number,
+  span: number,
+  selected: number,
+  onSelect: (index: number) => void,
+) {
+  const positions = columns - span + 1;
+  function handlePointer(event: PointerEvent<HTMLCanvasElement>) {
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = Math.floor(((event.clientX - box.left) / box.width) * columns);
+    const y = Math.floor(((event.clientY - box.top) / box.height) * rows);
+    if (x >= 0 && x < columns && y >= 0 && y < rows) {
+      onSelect(y * positions + Math.min(x, positions - 1));
+    }
+  }
+
+  function handleKey(event: KeyboardEvent<HTMLCanvasElement>) {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -positions, ArrowDown: positions }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = selected + step;
+    if (next >= 0 && next < positions * rows) onSelect(next);
+  }
+
+  return {
+    tabIndex: 0,
+    onPointerMove: handlePointer,
+    onPointerDown: handlePointer,
+    onKeyDown: handleKey,
+  };
 }
 
 export const BIT_ON = "#e4e4e7";

@@ -13,7 +13,7 @@ import { bestOrientation, type Algorithm, type GridAlgorithm } from "@/lib/algor
 import { explainAnswer, tellingAnswer, whereChanged } from "@/lib/explain";
 import type { BitHash } from "@/lib/hash/bits";
 import { createCanvas, type Picture } from "@/lib/picture";
-import { BIT_FLIPPED, BIT_OFF, BIT_ON, BIT_SAME, Pixels } from "./Pixels";
+import { BIT_FLIPPED, BIT_OFF, BIT_ON, BIT_SAME, gridEvents, Pixels } from "./Pixels";
 import styles from "./TracePanel.module.css";
 
 interface Pair {
@@ -111,11 +111,15 @@ function Stages({
   original,
   candidate,
   draw,
-  wave,
+  events,
   file,
   children,
-}: Pair & { draw?: Overlay; wave?: boolean; file?: boolean; children: ReactNode }) {
-  const [overlay, setOverlay] = useState(false);
+}: Pair & {
+  draw?: Overlay;
+  events?: ReturnType<typeof gridEvents>;
+  file?: boolean;
+  children: ReactNode;
+}) {
   const cell = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(150);
   useEffect(() => {
@@ -132,45 +136,16 @@ function Stages({
         {labels.map((label, i) => (
           <span key={label}>
             {label}
-            {file && <small className="ml-2 text-zinc-400">{[original, candidate][i].byteSize.toLocaleString("en-US")} bytes</small>}
+            {file && (
+              <small className="ml-2 text-zinc-400">
+                {[original, candidate][i].byteSize.toLocaleString("en-US")} bytes
+              </small>
+            )}
           </span>
         ))}
       </div>
       <div className={styles.stages}>
-        <Stage
-          title={
-            wave ? (
-              <button
-                type="button"
-                role="switch"
-                aria-checked={overlay}
-                className="flex items-center gap-2"
-                onClick={() => setOverlay(!overlay)}
-              >
-                <span
-                  className={`flex w-7 p-0.5 rounded-full ${overlay ? "justify-end bg-amber-400" : "bg-zinc-600"}`}
-                >
-                  <span
-                    className={`size-3 rounded-full ${overlay ? "bg-zinc-950" : "bg-zinc-100"}`}
-                  />
-                </span>
-                Wave overlay
-              </button>
-            ) : (
-              "Pictures"
-            )
-          }
-          legend={
-            wave &&
-            overlay && (
-              <>
-                <Swatch color="#fbbf24" />
-                Light <Swatch color="#000" />
-                Dark
-              </>
-            )
-          }
-        >
+        <Stage title={<span className="sr-only lg:not-sr-only">Pictures</span>}>
           {[original, candidate].map((picture, i) => (
             <div className={styles.picture} key={labels[i]} ref={i === 0 ? cell : undefined}>
               <span style={{ bottom: `calc(50% + ${size / 2}px)` }}>
@@ -180,7 +155,8 @@ function Stages({
               <Thumbnail
                 picture={picture}
                 alt={`${labels[i]}: ${picture.name}`}
-                draw={wave && !overlay ? undefined : draw}
+                draw={draw}
+                events={events}
               />
             </div>
           ))}
@@ -238,51 +214,63 @@ function Swatch({ color }: { color: string }) {
   );
 }
 
-function Strengths({ a, b, index, select }: {
+function Pattern({
+  across, down, index, a, b, pinned, setPinned, setPreview,
+}: {
+  across: number;
+  down: number;
+  index: number;
   a: BitHash;
   b: BitHash;
-  index: number;
-  select: (index: number) => void;
+  pinned: boolean;
+  setPinned: (pinned: boolean) => void;
+  setPreview: (preview: boolean) => void;
 }) {
   const size = useContext(StageSize);
-  const offset = (hash: BitHash, i: number) => hash.values[i] - hash.against[i];
-  const strongest = [a, b].reduce(
-    (max, hash) =>
-      hash.values.reduce((most, _, i) => Math.max(most, Math.abs(offset(hash, i))), max),
-    0,
-  );
-  return (
-    <Stage title="Wave strength" legend={<StrengthKey />}>
-      {[a, b].map((hash, i) => (
-        <Pixels
-          key={i}
-          columns={hash.side}
-          rows={hash.side}
-          size={size}
-          ruled
-          selected={index}
-          onSelect={select}
-          label={`${labels[i]}, wave strength`}
-          paint={(x, y) => gapColor(offset(hash, y * hash.side + x), strongest)}
-        />
-      ))}
-    </Stage>
-  );
-}
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    canvas.current?.getContext("2d")?.drawImage(drawWave(across, down, false), 0, 0);
+  }, [across, down]);
 
-function StrengthKey() {
+  const counts = [a, b].map((hash) => hash.bits.reduce((n, bit) => n + bit, 0));
+  const shared = counts[0] === counts[1];
+  const rule = (count: number) => count ? `Top ${count} → 1` : "All bits 0";
   return (
-    <span className="flex flex-col gap-1 w-full min-w-[118px]">
-      <span
-        className="h-2"
-        style={{ background: "linear-gradient(90deg in oklab, #338ced, #383838, #e76624)" }}
-      />
-      <span className="flex justify-between gap-1">
-        <span>Below</span>
-        <span>Median</span>
-        <span>Above</span>
-      </span>
-    </span>
+    <Stage title={`Pattern ${index + 1}`} legend={shared && rule(counts[0])}>
+      <div className={styles.pattern} aria-live="polite">
+        {[a, b].map((hash, i) => {
+          const rank = hash.values.reduce((n, v) => n + Number(v > hash.values[index]), 1);
+          return (
+            <div key={i} className={styles.rank}>
+              <span className="sr-only">{labels[i]}</span>
+              {!shared && <span>{rule(counts[i])}</span>}
+              <span>Rank <strong>{rank}/{hash.bits.length}</strong></span>
+              <span className="flex items-center justify-center gap-1.5">
+                <Swatch color={hash.bits[index] ? BIT_ON : BIT_OFF} />
+                {hash.bits[index]}
+              </span>
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          className={styles.overlay}
+          aria-pressed={pinned}
+          aria-label="Overlay pattern on both pictures"
+          onPointerEnter={(event) => { if (event.pointerType === "mouse") setPreview(true); }}
+          onPointerLeave={() => setPreview(false)}
+          onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setPreview(true); }}
+          onBlur={() => setPreview(false)}
+          onClick={() => {
+            setPreview(false);
+            setPinned(!pinned);
+          }}
+        >
+          <canvas width={128} height={128} ref={canvas} style={{ width: size, height: size }} />
+          <span>Overlay</span>
+        </button>
+      </div>
+    </Stage>
   );
 }
 
@@ -377,7 +365,10 @@ function Sample({ sampled, label, index, span, select }: {
 
 function Selection({ title, values }: { title: string; values: ReactNode[] }) {
   return (
-    <div aria-live="polite" className="mt-3 pt-2 border-t border-zinc-800 flex flex-wrap items-center gap-y-1 gap-x-5 text-[13px]">
+    <div
+      aria-live="polite"
+      className="mt-3 pt-2 border-t border-zinc-800 flex flex-col items-start sm:flex-row sm:flex-wrap sm:items-center gap-y-1 gap-x-5 text-[13px]"
+    >
       <span className="inline-flex items-center gap-2 font-medium">
         <span className="size-3 border-2 border-amber-400" />
         {title}
@@ -418,6 +409,9 @@ function GridTrace({
   const waves = algorithm.kind === "waves";
   const { width, height } = a.sampled;
 
+  const [pinned, setPinned] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const overlay = pinned || preview;
   const area = waves ? undefined : {
     x: x / width,
     y: y / height,
@@ -430,23 +424,19 @@ function GridTrace({
       context.strokeStyle = "#fbbf24";
       context.lineWidth = 2;
       context.strokeRect(area.x * w + 1, area.y * h + 1, area.width * w - 2, area.height * h - 2);
-    } else if (waves) {
+    } else if (waves && overlay) {
       context.drawImage(drawWave(x + algorithm.firstWave, y + algorithm.firstWave), 0, 0, w, h);
-    } else {
-      context.strokeStyle = "#fbbf24";
-      context.lineWidth = 2;
-      context.strokeRect(
-        (x * w) / width,
-        (y * h) / height,
-        (algorithm.span * w) / width,
-        h / height,
-      );
     }
   };
 
   return (
     <>
-      <Stages original={original} candidate={candidate} draw={draw} wave={waves}>
+      <Stages
+        original={original}
+        candidate={candidate}
+        draw={draw}
+        events={waves ? undefined : gridEvents(width, height, algorithm.span, index, select)}
+      >
         {!waves && (
           <Stage title="Close-up">
             {[original, candidate].map((picture, i) => (
@@ -470,23 +460,27 @@ function GridTrace({
             />
           ))}
         </Stage>
-        {waves && <Strengths {...{ a, b, index, select }} />}
+        {waves && (
+          <Pattern
+            across={x + algorithm.firstWave}
+            down={y + algorithm.firstWave}
+            {...{ index, a, b, pinned, setPinned, setPreview }}
+          />
+        )}
         <Fingerprints a={a.bits} b={b.bits} index={index} select={select} />
       </Stages>
-      <Selection
-        title={
-          waves
-            ? `Selected wave, ${x + algorithm.firstWave} across, ${y + algorithm.firstWave} down`
-            : `Bit ${index + 1}`
-        }
-        values={[a, b].map((hash, i) => (
-          <span key={i} className="inline-flex items-center gap-1.5">
-            {explainAnswer(algorithm, hash, index)}
-            <Swatch color={hash.bits[index] ? BIT_ON : BIT_OFF} />
-            {hash.bits[index]}
-          </span>
-        ))}
-      />
+      {!waves && (
+        <Selection
+          title={`Bit ${index + 1}`}
+          values={[a, b].map((hash, i) => (
+            <span key={i} className="inline-flex items-center gap-1.5">
+              {explainAnswer(algorithm, hash, index)}
+              <Swatch color={hash.bits[index] ? BIT_ON : BIT_OFF} />
+              {hash.bits[index]}
+            </span>
+          ))}
+        />
+      )}
       {(where || turned) && (
         <p className="mt-1.5 text-[13px] text-zinc-300">
           {where} {turned && `Matches when ${turned.name} at distance ${turned.distance}.`}
@@ -503,7 +497,9 @@ function Thumbnail({
   draw,
   crop,
   split,
+  events,
 }: {
+  events?: ReturnType<typeof gridEvents>;
   picture: Picture;
   alt: string;
   draw?: Overlay;
@@ -544,7 +540,8 @@ function Thumbnail({
         ref={ref}
         role="img"
         aria-label={alt}
-        className={`rounded-[3px] ${crop ? "outline outline-amber-400" : ""}`}
+        {...events}
+        className={`rounded-[3px] ${events ? "cursor-crosshair" : ""} ${crop ? "outline outline-amber-400" : ""}`}
         style={{ width, height }}
       />
     </span>
@@ -552,7 +549,7 @@ function Thumbnail({
 }
 
 /** A wave pattern: amber where it expects light, black where it expects dark. */
-function drawWave(across: number, down: number): HTMLCanvasElement {
+function drawWave(across: number, down: number, overlay = true): HTMLCanvasElement {
   const size = 128;
   const { canvas, context } = createCanvas(size, size);
   const pixels = context.createImageData(size, size);
@@ -561,18 +558,14 @@ function drawWave(across: number, down: number): HTMLCanvasElement {
       const level =
         Math.cos((Math.PI * across * (column + 0.5)) / size) *
         Math.cos((Math.PI * down * (row + 0.5)) / size);
+      const gray = (level + 1) * 127.5;
       const color = level > 0 ? [251, 191, 36] : [0, 0, 0];
-      pixels.data.set([...color, Math.abs(level) * 110], (row * size + column) * 4);
+      pixels.data.set(
+        overlay ? [...color, Math.abs(level) * 145] : [gray, gray, gray, 255],
+        (row * size + column) * 4,
+      );
     }
   }
   context.putImageData(pixels, 0, 0);
   return canvas;
-}
-
-/** Blue below the line, orange above, on a log scale so faint answers still show. */
-function gapColor(gap: number, strongest: number): string {
-  const amount = strongest ? Math.log1p(Math.abs(gap)) / Math.log1p(strongest) : 0;
-  return gap > 0
-    ? `color-mix(in oklab, #383838, #e76624 ${Math.round(amount * 100)}%)`
-    : `color-mix(in oklab, #383838, #338ced ${Math.round(amount * 100)}%)`;
 }
