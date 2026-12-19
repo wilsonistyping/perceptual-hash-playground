@@ -229,14 +229,30 @@ function Swatch({ color }: { color: string }) {
   );
 }
 
+function patternRanks(hash: BitHash) {
+  // Equal strengths share the best rank in their group. Ties at the median
+  // can leave fewer than half the bits set, so use the actual count.
+  const sorted = hash.values.slice().sort().reverse();
+  return {
+    ranks: hash.values.map((value) => sorted.indexOf(value) + 1),
+    count: hash.bits.reduce((n, bit) => n + bit, 0),
+  };
+}
+
+function rankColor(rank: number, total: number) {
+  const t = (total - rank) / (total - 1);
+  return `rgb(${24 + 178 * t} ${36 + 197 * t} ${60 + 195 * t})`;
+}
+
 function Pattern({
-  across, down, index, a, b, pinned, setPinned, setPreview,
+  across, down, index, a, b, select, pinned, setPinned, setPreview,
 }: {
   across: number;
   down: number;
   index: number;
   a: BitHash;
   b: BitHash;
+  select: (index: number) => void;
   pinned: boolean;
   setPinned: (pinned: boolean) => void;
   setPreview: (preview: boolean) => void;
@@ -247,45 +263,81 @@ function Pattern({
     canvas.current?.getContext("2d")?.drawImage(drawWave(across, down, false), 0, 0);
   }, [across, down]);
 
-  const counts = [a, b].map((hash) => hash.bits.reduce((n, bit) => n + bit, 0));
-  const shared = counts[0] === counts[1];
-  const rule = (count: number) => count ? `Top ${count} → 1` : "All bits 0";
+  const pictures = useMemo(() => [a, b].map(patternRanks), [a, b]);
+  const total = a.bits.length;
   return (
-    <Stage title={`Pattern ${index + 1}`} legend={shared && rule(counts[0])}>
-      <div className={styles.pattern} aria-live="polite">
-        {[a, b].map((hash, i) => {
-          const rank = hash.values.reduce((n, v) => n + Number(v > hash.values[index]), 1);
-          return (
-            <div key={i} className={styles.rank}>
-              <span className="sr-only">{labels[i]}</span>
-              {!shared && <span>{rule(counts[i])}</span>}
-              <span>Rank <strong>{rank}/{hash.bits.length}</strong></span>
-              <span className="flex items-center justify-center gap-1.5">
-                <Swatch color={hash.bits[index] ? BIT_ON : BIT_OFF} />
-                {hash.bits[index]}
-              </span>
-            </div>
-          );
-        })}
-        <button
-          type="button"
-          className={styles.overlay}
-          aria-pressed={pinned}
-          aria-label="Overlay pattern on both pictures"
-          onPointerEnter={(event) => { if (event.pointerType === "mouse") setPreview(true); }}
-          onPointerLeave={() => setPreview(false)}
-          onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setPreview(true); }}
-          onBlur={() => setPreview(false)}
-          onClick={() => {
-            setPreview(false);
-            setPinned(!pinned);
-          }}
-        >
-          <canvas width={128} height={128} ref={canvas} style={{ width: size, height: size }} />
-          <span>Overlay</span>
-        </button>
-      </div>
-    </Stage>
+    <>
+      <Stage
+        title="Pattern ranks"
+        legend={
+          <>
+            1
+            <span className="h-2 w-12" style={{
+              background: `linear-gradient(to right, ${rankColor(1, total)}, ${rankColor(total, total)})`,
+            }} />
+            {total}
+          </>
+        }
+      >
+        {pictures.map(({ ranks }, i) => (
+          <Pixels
+            key={i}
+            columns={a.side}
+            rows={a.side}
+            size={size}
+            ruled
+            selected={index}
+            onSelect={select}
+            label={`${labels[i]}, pattern ranks`}
+            paint={(x, y) => rankColor(ranks[y * a.side + x], total)}
+          />
+        ))}
+      </Stage>
+      <Stage title={`Pattern ${index + 1}`}>
+        <div className={styles.pattern} aria-live="polite">
+          {pictures.map(({ ranks, count }, i) => {
+            const rank = ranks[index];
+            const bit = [a, b][i].bits[index];
+            return (
+              <div key={i} className={styles.rank} style={{ width: size }}>
+                <span className="font-medium text-zinc-100">{labels[i]}</span>
+                <span>Rank <strong>{rank}/{total}</strong></span>
+                <div className={styles.meter} aria-hidden="true">
+                  <span style={{ width: `${100 * count / total}%`, background: BIT_ON }} />
+                  <span style={{ background: BIT_OFF }} />
+                  <i style={{ left: `${100 * (rank - 0.5) / total}%` }} />
+                </div>
+                <span className="sr-only">{count} patterns get 1. Bit {bit}</span>
+                <div className={styles.outcomes} aria-hidden="true">
+                  {(count ? [1, 0] : [0]).map((value) => (
+                    <span key={value} className={value === bit ? "text-amber-400 font-bold" : ""}>
+                      <Swatch color={value ? BIT_ON : BIT_OFF} /> {value}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            className={styles.overlay}
+            aria-pressed={pinned}
+            aria-label="Overlay pattern on both pictures"
+            onPointerEnter={(event) => { if (event.pointerType === "mouse") setPreview(true); }}
+            onPointerLeave={() => setPreview(false)}
+            onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setPreview(true); }}
+            onBlur={() => setPreview(false)}
+            onClick={() => {
+              setPreview(false);
+              setPinned(!pinned);
+            }}
+          >
+            <canvas width={128} height={128} ref={canvas} style={{ width: size, height: size }} />
+            <span>Overlay</span>
+          </button>
+        </div>
+      </Stage>
+    </>
   );
 }
 
@@ -334,8 +386,10 @@ function Fingerprints({
         legend={
           <>
             <Swatch color={BIT_FLIPPED} />
-            Different <Swatch color={BIT_SAME} />
-            Same
+            Different
+            <span className="flex items-center gap-1.5">
+              <Swatch color={BIT_SAME} /> Same
+            </span>
           </>
         }
       >
@@ -479,7 +533,7 @@ function GridTrace({
           <Pattern
             across={x + algorithm.firstWave}
             down={y + algorithm.firstWave}
-            {...{ index, a, b, pinned, setPinned, setPreview }}
+            {...{ index, a, b, select, pinned, setPinned, setPreview }}
           />
         )}
         <Fingerprints a={a.bits} b={b.bits} index={index} select={select} />

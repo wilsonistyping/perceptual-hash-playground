@@ -275,6 +275,7 @@ i.cutoff {
     align-self: start;
     width: 100%;
     flex-direction: column;
+    text-align: center;
     align-items: center;
     gap: 4px;
   }
@@ -333,7 +334,7 @@ i.cutoff {
   grid-row: 2 / 4;
   justify-items: center;
   align-items: center;
-  gap: 12px;
+  gap: clamp(10px, 10dvh - 60px, 32px);
 }
 
 .rank {
@@ -348,6 +349,39 @@ i.cutoff {
   font-family: var(--font-mono);
   color: var(--color-zinc-100);
   font-size: 14px;
+}
+
+.meter {
+  position: relative;
+  display: flex;
+  height: 14px;
+  margin: 6px 0;
+}
+
+.meter span:nth-child(2) {
+  flex: 1;
+  border-left: 1px solid var(--color-zinc-950);
+}
+
+.meter i {
+  position: absolute;
+  inset-block: -4px;
+  width: 3px;
+  translate: -50% 0;
+  background: var(--color-amber-400);
+  outline: 1px solid var(--color-zinc-950);
+}
+
+.outcomes,
+.outcomes > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.outcomes > span {
+  flex: 1;
 }
 
 .overlay {
