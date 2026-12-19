@@ -1,8 +1,10 @@
 import type { AreaAlgorithm, GridAlgorithm } from "./algorithms";
 import type { BitHash } from "./hash/bits";
 
-/** Where the changed answers sit, if they clearly sit somewhere. */
-export function whereChanged(algorithm: GridAlgorithm, a: BitHash, b: BitHash): string | null {
+export type Half = "top" | "bottom" | "left" | "right";
+
+/** A spatial half for area hashes, or a frequency band for wave hashes. */
+export function whereChanged(algorithm: GridAlgorithm, a: BitHash, b: BitHash) {
   const { side } = a;
   const changed: [number, number][] = [];
   a.bits.forEach((bit, i) => {
@@ -13,19 +15,19 @@ export function whereChanged(algorithm: GridAlgorithm, a: BitHash, b: BitHash): 
     changed.filter(([x, y]) => test(x, y)).length / changed.length;
 
   if (algorithm.kind === "waves") {
-    if (share((x, y) => x + y >= side) >= 0.7) return "Most changes are in the fine detail.";
-    if (share((x, y) => x + y < side - 1) >= 0.7) return "Most changes are in the broad shapes.";
+    if (share((x, y) => x + y >= side) >= 0.7) return { detail: "Most changes are in the fine detail." };
+    if (share((x, y) => x + y < side - 1) >= 0.7) return { detail: "Most changes are in the broad shapes." };
     return null;
   }
   const half = side / 2;
-  const places: [string, number][] = [
+  const places: [Half, number][] = [
     ["top", share((_, y) => y < half)],
     ["bottom", share((_, y) => y >= half)],
     ["left", share((x) => x < half)],
     ["right", share((x) => x >= half)],
   ];
   const [place, most] = places.reduce((best, next) => (next[1] > best[1] ? next : best));
-  return most >= 0.75 ? `Most changes are in the ${place} half.` : null;
+  return most >= 0.75 ? { half: place } : null;
 }
 
 /** What one answer says about each picture. */

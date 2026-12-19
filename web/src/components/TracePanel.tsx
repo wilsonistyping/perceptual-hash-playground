@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { bestOrientation, type Algorithm, type GridAlgorithm } from "@/lib/algorithms";
-import { explainAnswer, tellingAnswer, whereChanged } from "@/lib/explain";
+import { explainAnswer, tellingAnswer, whereChanged, type Half } from "@/lib/explain";
 import type { BitHash } from "@/lib/hash/bits";
 import { createCanvas, type Picture } from "@/lib/picture";
 import { BIT_FLIPPED, BIT_OFF, BIT_ON, BIT_SAME, gridEvents, Pixels } from "./Pixels";
@@ -346,11 +346,13 @@ function Fingerprints({
   b,
   index,
   select,
+  half,
 }: {
   a: Uint8Array;
   b: Uint8Array;
   index: number;
   select: (index: number) => void;
+  half?: Half;
 }) {
   const size = useContext(StageSize);
   const columns = Math.sqrt(a.length);
@@ -393,10 +395,10 @@ function Fingerprints({
           </>
         }
       >
-        <div className={styles.difference}>
+        <div className={styles.difference} data-half={half}>
           <Pixels
             {...grid}
-            label="Bit differences"
+            label={half ? `Bit differences. Most changes are in the ${half} half.` : "Bit differences"}
             paint={(x, y) =>
               a[y * columns + x] === b[y * columns + x] ? BIT_SAME : BIT_FLIPPED
             }
@@ -536,7 +538,7 @@ function GridTrace({
             {...{ index, a, b, select, pinned, setPinned, setPreview }}
           />
         )}
-        <Fingerprints a={a.bits} b={b.bits} index={index} select={select} />
+        <Fingerprints a={a.bits} b={b.bits} index={index} select={select} half={where?.half} />
       </Stages>
       {!waves && (
         <Selection
@@ -550,9 +552,9 @@ function GridTrace({
           ))}
         />
       )}
-      {(where || turned) && (
+      {(where?.detail || turned) && (
         <p className="mt-1.5 text-[13px] text-zinc-300">
-          {where} {turned && `Matches when ${turned.name} at distance ${turned.distance}.`}
+          {where?.detail} {turned && `Matches when ${turned.name} at distance ${turned.distance}.`}
         </p>
       )}
     </>

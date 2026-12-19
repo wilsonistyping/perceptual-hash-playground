@@ -329,6 +329,38 @@ i.cutoff {
   }
 }
 
+.difference {
+  position: relative;
+}
+
+.difference[data-half]::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 2px solid var(--color-flip);
+  pointer-events: none;
+}
+
+.difference[data-half="top"]::after {
+  bottom: 50%;
+  border-bottom: none;
+}
+
+.difference[data-half="bottom"]::after {
+  top: 50%;
+  border-top: none;
+}
+
+.difference[data-half="left"]::after {
+  right: 50%;
+  border-right: none;
+}
+
+.difference[data-half="right"]::after {
+  left: 50%;
+  border-left: none;
+}
+
 .pattern {
   display: grid;
   grid-row: 2 / 4;
