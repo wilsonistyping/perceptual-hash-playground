@@ -8,6 +8,12 @@
   --color-bad: #eb6263;
 }
 
+/* Pictures are sized from the page width and set its height, so a scrollbar that
+   came and went with the height would resize them in a loop. */
+html {
+  scrollbar-gutter: stable;
+}
+
 /* Designed range input matching calibrated interval tick marks */
 .calibrated-slider {
   -webkit-appearance: none;
