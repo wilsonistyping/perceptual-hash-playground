@@ -58,7 +58,7 @@ export function Playground() {
   const [second, setSecond] = useState<Chosen | null>(null);
   const base = second ?? original;
   const [edit, setEdit] = useState<Edit>(START_EDIT);
-  const [edited, setEdited] = useState<{ base: Chosen; picture: Picture } | null>(null);
+  const [edited, setEdited] = useState<Picture | null>(null);
   const requests = useRef({ first: 0, second: 0 });
   const [algorithmId, setAlgorithmId] = useState<AlgorithmId>("phash");
   const [cutoffs, setCutoffs] = useState<Cutoffs>(DEFAULT_CUTOFFS);
@@ -88,6 +88,7 @@ export function Playground() {
         if (target === "search") {
           setEdit(NO_EDIT);
           setView("compare");
+          setEditing(false);
         }
         setError(null);
       } catch (problem) {
@@ -103,6 +104,7 @@ export function Playground() {
     loadEntry(LIBRARY[0])
       .then((picture) => {
         if (!stale && !requests.current.first) setOriginal({ picture, entry: LIBRARY[0] });
+        else URL.revokeObjectURL(picture.url);
         return hashLibrary(() => stale);
       })
       .then((hashed) => {
@@ -123,7 +125,7 @@ export function Playground() {
       applyEdit(base.picture, edit)
         .then((picture) => {
           if (stale) URL.revokeObjectURL(picture.url);
-          else setEdited({ base, picture });
+          else setEdited(picture);
         })
         .catch((problem) => {
           if (!stale) setError(messageFrom(problem));
@@ -136,7 +138,7 @@ export function Playground() {
   }, [base, edit]);
 
   useEffect(() => {
-    if (edited) return () => URL.revokeObjectURL(edited.picture.url);
+    if (edited) return () => URL.revokeObjectURL(edited.url);
   }, [edited]);
 
   // Search and the stress test both show the original's edited copies.
@@ -174,6 +176,8 @@ export function Playground() {
     setSecond(null);
     setEdit(next);
     setView("compare");
+    setEditing(false);
+    setError(null);
   }, []);
 
   const openEntry = useCallback(
@@ -190,7 +194,9 @@ export function Playground() {
     [pairs],
   );
 
-  const candidate = !isUntouched(edit) && edited && edited.base === base ? edited.picture : base?.picture;
+  // While a new edit renders, the last edited picture stays up. Falling back to the unedited
+  // picture would show a perfect match for a moment.
+  const candidate = isUntouched(edit) ? base?.picture : edited;
   const originalPrints = useMemo(() => original && fingerprint(original.picture), [original]);
   const candidatePrints = useMemo(() => candidate && fingerprint(candidate), [candidate]);
 
