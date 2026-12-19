@@ -163,6 +163,20 @@ export function SearchView({
   return (
     <div className="flex flex-col gap-3 min-w-0">
       <section className="rounded-md bg-zinc-950 border border-zinc-800/90 p-3">
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-300">
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-good" /> Correct match
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-bad" /> False match
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-zinc-500" /> No match
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-0.5 bg-amber-400" /> Cutoff
+          </span>
+        </div>
         <StripPlot lanes={lanes} cutoff={cutoff} size={algorithm.size} />
       </section>
       <section className="rounded-md bg-zinc-950 border border-zinc-800/90 p-3 flex flex-col gap-3">
