@@ -83,7 +83,7 @@ export function MethodPicker({
         return (
           <div
             key={algorithm.id}
-            className={`relative flex rounded-sm ${startGroup ? "mt-1" : ""} ${active ? "bg-zinc-700" : "hover:bg-zinc-800"}`}
+            className={`relative flex rounded-sm ${startGroup ? "method-break" : ""} ${active ? "bg-zinc-700" : "hover:bg-zinc-800"}`}
           >
             <button
               type="button"

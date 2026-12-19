@@ -33,11 +33,13 @@ export function SearchControls({ algorithmId, onAlgorithm, cutoffs, onCutoff }: 
   const algorithm = algorithmById[algorithmId];
   return (
     <div className="flex flex-col gap-3">
-      <div role="radiogroup" aria-label="Method" className="grid grid-cols-2 gap-x-2 lg:grid-cols-1">
-        {ALGORITHMS.map((option) => (
+      <div role="radiogroup" aria-label="Method" className="grid grid-cols-2 gap-x-2 max-lg:gap-y-2 lg:grid-cols-1">
+        {ALGORITHMS.map((option, i) => (
           <div
             key={option.id}
             className={`relative flex rounded-md transition-colors max-lg:odd:[&_[role=tooltip]]:left-0 ${
+              i > 0 && option.kind !== ALGORITHMS[i - 1].kind ? "lg:method-break" : ""
+            } ${
               option.id === algorithmId ? "bg-zinc-700" : "hover:bg-zinc-800"
             }`}
           >
