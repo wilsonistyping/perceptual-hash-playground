@@ -4,7 +4,7 @@ Compare seven image-fingerprinting methods in the browser to see which still rec
 
 [Open the playground](https://perceptual-hash-playground.up.railway.app)
 
-![Compare view testing a captioned JPEG quality 25 Mona Lisa across seven methods: aHash and DINOHash match while SHA-256, average color, dHash, pHash and PDQ miss, with the DINOHash trace showing 12 of 96 changed bits.](./docs/screenshots/compare.png)
+![Compare view testing a captioned JPEG quality 25 Mona Lisa: of seven methods, aHash and DINOHash carry green match bars, and the open DINOHash panel shows a distance of 12 of 96 under a cutoff of 20.](./docs/screenshots/compare.png)
 
 ## Stack
 
@@ -12,7 +12,7 @@ Next.js 16, React 19, TypeScript and Tailwind CSS 4. Hashing runs entirely in th
 
 ## How it works
 
-- **Compare** puts SHA-256, average color, aHash, dHash, pHash, PDQ and DINOHash side by side, shading the middle 90% of distances between unrelated library images on each scale to give the cutoff context. Pointer or arrow-key selection on any fingerprint bit highlights the matching image region or frequency wave on both pictures.
+- **Compare** gives SHA-256, average color, aHash, dHash, pHash, PDQ and DINOHash a green or red bar each for match or no match. Opening a method puts its distance on a scale with the cutoff and the middle 90% of distances between unrelated library images, then shows every step from picture to fingerprint. Pointer or arrow-key selection on any fingerprint bit highlights the matching image region or frequency wave on both pictures.
 - **Search** plots copies, lookalikes and unrelated library images in separate lanes ranked by distance; moving the cutoff immediately flags missed copies and false matches.
 - **Stress test** applies 14 edit presets to 23 distinct works from the 36-image library (counting multi-scan works once) alongside lookalike and unrelated false-match rates. Clicking any edit cell opens Compare with that method and edit loaded, preserving cutoffs across views.
 
