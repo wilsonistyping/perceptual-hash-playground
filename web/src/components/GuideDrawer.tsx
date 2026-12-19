@@ -37,7 +37,8 @@ export function GuideDrawer({ open, onClose }: { open: boolean; onClose: () => v
       aria-label="Guide"
       onClose={onClose}
       onClick={(event) => {
-        if (event.target === ref.current) onClose();
+        // Only the backdrop closes it. Empty space inside the drawer is also the dialog element.
+        if (event.clientX < event.currentTarget.getBoundingClientRect().left) onClose();
       }}
       className="ml-auto mr-0 my-0 h-dvh max-h-none w-full max-w-[460px] bg-zinc-950 border-l border-zinc-800 text-zinc-300 overscroll-contain [color-scheme:dark] backdrop:bg-black/60"
     >
