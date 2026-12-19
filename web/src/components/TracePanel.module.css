@@ -165,8 +165,10 @@
 
 .picture {
   display: grid;
-  justify-items: center;
-  gap: 6px;
+  place-items: center;
+  min-height: 0;
+  aspect-ratio: 1;
+  width: 100%;
   font-size: 13px;
   font-weight: 500;
 }
@@ -175,30 +177,35 @@
   display: none;
 }
 
-@container (min-width: 700px) {
+@media (min-width: 1024px) {
   .stages {
     grid-template-columns: none;
     grid-auto-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
-    gap: 22px 12px;
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: auto repeat(2, minmax(0, 1fr));
+    gap: 26px clamp(10px, 1.5cqw, 24px);
   }
 
   .stage {
     grid-row: 1 / -1;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: subgrid;
+    justify-items: center;
+    min-height: 0;
     row-gap: inherit;
   }
 
   .heading {
     align-self: start;
+    width: 100%;
     flex-direction: column;
-    align-items: start;
+    align-items: center;
     gap: 4px;
   }
 
   .key {
-    width: 100%;
+    justify-content: center;
     flex-wrap: wrap;
   }
 
@@ -208,21 +215,31 @@
 
   .picture {
     position: relative;
+    height: 100%;
+    aspect-ratio: auto;
   }
 
   .picture > span:first-child {
-    display: block;
+    display: flex;
     position: absolute;
-    top: -20px;
-    left: 0;
+    bottom: 100%;
+    width: 100%;
+    align-items: baseline;
+    gap: 12px;
+    justify-content: center;
   }
 
-  .stage:last-child > .difference {
+  .picture small {
+    font-size: 12px;
+    color: var(--color-zinc-400);
+  }
+
+  .difference {
     grid-row: 2 / 4;
   }
 }
 
-@container (max-width: 699px) {
+@media (width < 1024px) {
   .heading .key {
     max-width: 57%;
   }

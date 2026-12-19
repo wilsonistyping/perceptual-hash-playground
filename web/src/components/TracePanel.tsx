@@ -11,7 +11,7 @@ import {
 } from "react";
 import { bestOrientation, type Algorithm, type GridAlgorithm } from "@/lib/algorithms";
 import { explainAnswer, tellingAnswer, whereChanged } from "@/lib/explain";
-import { bitsToHex, type BitHash } from "@/lib/hash/bits";
+import type { BitHash } from "@/lib/hash/bits";
 import { createCanvas, type Picture } from "@/lib/picture";
 import { BIT_FLIPPED, BIT_OFF, BIT_ON, BIT_SAME, Pixels } from "./Pixels";
 import styles from "./TracePanel.module.css";
@@ -112,13 +112,16 @@ function Stages({
   candidate,
   draw,
   wave,
+  file,
   children,
-}: Pair & { draw?: Overlay; wave?: boolean; children: ReactNode }) {
+}: Pair & { draw?: Overlay; wave?: boolean; file?: boolean; children: ReactNode }) {
   const [overlay, setOverlay] = useState(false);
   const cell = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(150);
   useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setSize(Math.floor(entry.contentRect.width)));
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      setSize(Math.floor(Math.min(contentRect.width, contentRect.height)));
+    });
     observer.observe(cell.current!);
     return () => observer.disconnect();
   }, []);
@@ -126,8 +129,11 @@ function Stages({
   return (
     <StageSize.Provider value={size}>
       <div className={styles.pairLabel}>
-        {labels.map((label) => (
-          <span key={label}>{label}</span>
+        {labels.map((label, i) => (
+          <span key={label}>
+            {label}
+            {file && <small className="ml-2 text-zinc-400">{[original, candidate][i].byteSize.toLocaleString("en-US")} bytes</small>}
+          </span>
         ))}
       </div>
       <div className={styles.stages}>
@@ -167,7 +173,10 @@ function Stages({
         >
           {[original, candidate].map((picture, i) => (
             <div className={styles.picture} key={labels[i]} ref={i === 0 ? cell : undefined}>
-              <span>{labels[i]}</span>
+              <span>
+                {labels[i]}
+                {file && <small>{picture.byteSize.toLocaleString("en-US")} bytes</small>}
+              </span>
               <Thumbnail
                 picture={picture}
                 alt={`${labels[i]}: ${picture.name}`}
@@ -182,35 +191,18 @@ function Stages({
   );
 }
 
-function FileTrace(pair: Pair) {
+function FileTrace({ original, candidate }: Pair) {
+  const a = original.digest;
+  const b = candidate.digest;
+  const [picked, select] = useState<number | null>(null);
+  const index = picked ?? Math.max(0, a.findIndex((bit, i) => bit !== b[i]));
   return (
-    <div className="mt-3 grid grid-cols-2 gap-3">
-      {[pair.original, pair.candidate].map((picture, i) => (
-        <section key={i}>
-          <h3 className="text-sm font-semibold">{labels[i]}</h3>
-          <div className="bg-zinc-900 my-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              className="w-full h-[min(57cqw,380px)] object-contain"
-              src={picture.url}
-              alt={picture.name}
-            />
-          </div>
-          <p className="font-mono text-zinc-400 text-xs mb-2">
-            {picture.byteSize.toLocaleString("en-US")} bytes
-          </p>
-          <code className="block text-[13px] sm:text-base break-all max-w-[32ch]">
-            {bitsToHex(picture.digest)
-              .match(/.{16}/g)
-              ?.map((line, n) => (
-                <span key={n} className="inline-block">
-                  {line}
-                </span>
-              ))}
-          </code>
-        </section>
-      ))}
-    </div>
+    <>
+      <Stages original={original} candidate={candidate} file>
+        <Fingerprints {...{ a, b, index, select }} />
+      </Stages>
+      <Selection title={`Bit ${index + 1}`} values={[String(a[index]), String(b[index])]} />
+    </>
   );
 }
 
@@ -246,6 +238,38 @@ function Swatch({ color }: { color: string }) {
   );
 }
 
+function Strengths({ a, b, index, select }: {
+  a: BitHash;
+  b: BitHash;
+  index: number;
+  select: (index: number) => void;
+}) {
+  const size = useContext(StageSize);
+  const offset = (hash: BitHash, i: number) => hash.values[i] - hash.against[i];
+  const strongest = [a, b].reduce(
+    (max, hash) =>
+      hash.values.reduce((most, _, i) => Math.max(most, Math.abs(offset(hash, i))), max),
+    0,
+  );
+  return (
+    <Stage title="Wave strength" legend={<StrengthKey />}>
+      {[a, b].map((hash, i) => (
+        <Pixels
+          key={i}
+          columns={hash.side}
+          rows={hash.side}
+          size={size}
+          ruled
+          selected={index}
+          onSelect={select}
+          label={`${labels[i]}, wave strength`}
+          paint={(x, y) => gapColor(offset(hash, y * hash.side + x), strongest)}
+        />
+      ))}
+    </Stage>
+  );
+}
+
 function StrengthKey() {
   return (
     <span className="flex flex-col gap-1 w-full min-w-[118px]">
@@ -263,20 +287,18 @@ function StrengthKey() {
 }
 
 function Fingerprints({
-  algorithm,
   a,
   b,
   index,
   select,
 }: {
-  algorithm: GridAlgorithm;
-  a: BitHash;
-  b: BitHash;
+  a: Uint8Array;
+  b: Uint8Array;
   index: number;
   select: (index: number) => void;
 }) {
   const size = useContext(StageSize);
-  const columns = a.side;
+  const columns = Math.sqrt(a.length);
   const grid = {
     columns,
     rows: columns,
@@ -285,27 +307,8 @@ function Fingerprints({
     selected: index,
     onSelect: select,
   };
-  const offset = (hash: BitHash, i: number) => hash.values[i] - hash.against[i];
-  // One scale for both pictures, so identical colors mean identical offsets.
-  const strongest = [a, b].reduce(
-    (max, hash) =>
-      hash.values.reduce((most, _, i) => Math.max(most, Math.abs(offset(hash, i))), max),
-    0,
-  );
   return (
     <>
-      {algorithm.kind === "waves" && (
-        <Stage title="Wave strength" legend={<StrengthKey />}>
-          {[a, b].map((hash, i) => (
-            <Pixels
-              key={i}
-              {...grid}
-              label={`${labels[i]}, wave strength`}
-              paint={(x, y) => gapColor(offset(hash, y * columns + x), strongest)}
-            />
-          ))}
-        </Stage>
-      )}
       <Stage
         title="Fingerprint"
         legend={
@@ -319,7 +322,7 @@ function Fingerprints({
             key={i}
             {...grid}
             label={`${labels[i]}, fingerprint`}
-            paint={(x, y) => (hash.bits[y * columns + x] ? BIT_ON : BIT_OFF)}
+            paint={(x, y) => (hash[y * columns + x] ? BIT_ON : BIT_OFF)}
           />
         ))}
       </Stage>
@@ -338,7 +341,7 @@ function Fingerprints({
             {...grid}
             label="Bit differences"
             paint={(x, y) =>
-              a.bits[y * columns + x] === b.bits[y * columns + x] ? BIT_SAME : BIT_FLIPPED
+              a[y * columns + x] === b[y * columns + x] ? BIT_SAME : BIT_FLIPPED
             }
           />
         </div>
@@ -431,7 +434,8 @@ function GridTrace({
           <Sample sampled={a.sampled} label="Picture 1, grayscale" />
           <Sample sampled={b.sampled} label="Picture 2, grayscale" />
         </Stage>
-        <Fingerprints {...{ algorithm, a, b, index, select }} />
+        {waves && <Strengths {...{ a, b, index, select }} />}
+        <Fingerprints a={a.bits} b={b.bits} index={index} select={select} />
       </Stages>
       <Selection
         title={
