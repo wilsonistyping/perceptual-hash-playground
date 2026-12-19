@@ -18,22 +18,39 @@ const reply = (message: Reply) => postMessage(message);
 
 let session: ort.InferenceSession | null = null;
 
-/** The model's bytes, kept in the browser's cache after the first download. */
-async function fetchModel(url: string, cacheName: string): Promise<Uint8Array> {
-  // Cache storage only exists on secure pages.
-  const cache = "caches" in self ? await caches.open(cacheName) : null;
-  const response = (await cache?.match(url)) ?? (await fetch(url));
-  if (!response.ok || !response.body) throw new Error(`Model request failed: ${response.status}`);
+/** How many parts each file was cut into, by path. scripts/split.mjs writes the list. */
+type Split = Record<string, number>;
 
+async function splitFiles(): Promise<Split> {
+  try {
+    const response = await fetch("/parts.json");
+    // There is no list in development, where nothing is split.
+    return response.ok ? await response.json() : {};
+  } catch {
+    return {};
+  }
+}
+
+/** A file's bytes, read from its parts in order when it was split. */
+async function download(
+  url: string,
+  parts: number | undefined,
+  onProgress?: (loaded: number) => void,
+): Promise<Uint8Array> {
+  const urls = parts ? Array.from({ length: parts }, (_, i) => `${url}.part${i}`) : [url];
   const chunks: Uint8Array[] = [];
   let loaded = 0;
-  const reader = response.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    loaded += value.length;
-    reply({ type: "progress", loaded });
+  for (const part of urls) {
+    const response = await fetch(part);
+    if (!response.ok || !response.body) throw new Error(`${part} failed: ${response.status}`);
+    const reader = response.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      loaded += value.length;
+      onProgress?.(loaded);
+    }
   }
   const bytes = new Uint8Array(loaded);
   let at = 0;
@@ -41,12 +58,36 @@ async function fetchModel(url: string, cacheName: string): Promise<Uint8Array> {
     bytes.set(chunk, at);
     at += chunk.length;
   }
-  if (cache && !(await cache.match(url))) await cache.put(url, new Response(bytes.slice()));
   return bytes;
 }
 
+/** The model's bytes, kept whole in the browser's cache after the first download. */
+async function fetchModel(url: string, cacheName: string, split: Split): Promise<Uint8Array> {
+  // Cache storage only exists on secure pages.
+  const cache = "caches" in self ? await caches.open(cacheName) : null;
+  const cached = await cache?.match(url);
+  if (cached) {
+    const bytes = new Uint8Array(await cached.arrayBuffer());
+    reply({ type: "progress", loaded: bytes.length });
+    return bytes;
+  }
+
+  const bytes = await download(url, split[new URL(url).pathname], (loaded) =>
+    reply({ type: "progress", loaded }),
+  );
+  await cache?.put(url, new Response(bytes.slice()));
+  return bytes;
+}
+
+/** Hands the runtime its WebAssembly file when the build split it. */
+async function loadRuntime(split: Split) {
+  const path = Object.keys(split).find((path) => path.endsWith(".wasm"));
+  if (path) ort.env.wasm.wasmBinary = await download(path, split[path]);
+}
+
 async function load(modelUrl: string, cacheName: string) {
-  const model = await fetchModel(modelUrl, cacheName);
+  const split = await splitFiles();
+  const [model] = await Promise.all([fetchModel(modelUrl, cacheName, split), loadRuntime(split)]);
   // Errors only: the runtime warns about every model whose shape arithmetic stays on the processor.
   const quiet = { logSeverityLevel: 3 } as const;
   try {
