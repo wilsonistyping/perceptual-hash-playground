@@ -17,7 +17,6 @@ import type { LearnedHash } from "@/lib/model";
 import { createCanvas, type Picture } from "@/lib/picture";
 import { ModelLoader } from "./ModelLoader";
 import { BIT_FLIPPED, BIT_OFF, BIT_ON, BIT_SAME, Pixels } from "./Pixels";
-import { Verdict } from "./Verdict";
 import styles from "./TracePanel.module.css";
 
 interface Pair {
@@ -40,7 +39,7 @@ export function TracePanel(props: TracePanelProps) {
     <section className={styles.panel} aria-label={algorithm.name}>
       <div className="flex items-center flex-wrap gap-x-4 gap-y-1">
         <h2 className="text-xl leading-tight font-semibold tracking-tight">{algorithm.name}</h2>
-        {value === null ? <ModelLoader /> : <Verdict matches={value <= props.cutoff} />}
+        {value === null && <ModelLoader />}
       </div>
       {value !== null && (
         <Result algorithm={algorithm} cutoff={props.cutoff} range={props.range} value={value} />
