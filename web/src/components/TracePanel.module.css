@@ -1,0 +1,126 @@
+.panel {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 1440px;
+  padding: 22px clamp(16px, 2vw, 36px);
+}
+
+.stages {
+  display: grid;
+  gap: 24px 16px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 24px;
+}
+
+.stage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.heading {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-zinc-400);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.pairLabel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-zinc-950);
+  border-bottom: 1px solid var(--color-zinc-800);
+  padding-block: 8px;
+  margin: 14px 0 -12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.picture {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.picture > span:first-child {
+  display: none;
+}
+
+@container (min-width: 700px) {
+  .stages {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    gap: 28px clamp(12px, 1.7cqw, 26px);
+  }
+
+  .stage {
+    grid-row: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: subgrid;
+    row-gap: inherit;
+  }
+
+  .heading {
+    align-self: start;
+    flex-direction: column;
+    align-items: start;
+    gap: 6px;
+  }
+
+  .key {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .pairLabel {
+    display: none;
+  }
+
+  .picture {
+    position: relative;
+  }
+
+  .picture > span:first-child {
+    display: block;
+    position: absolute;
+    top: -23px;
+    left: 0;
+  }
+
+  .stage:last-child > .difference {
+    grid-row: 2 / 4;
+  }
+}
+
+@container (max-width: 699px) {
+  .heading .key {
+    max-width: 57%;
+  }
+
+  .difference {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+}
