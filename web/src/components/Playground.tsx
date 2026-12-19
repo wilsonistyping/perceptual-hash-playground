@@ -45,6 +45,9 @@ interface Chosen {
   entry: LibraryEntry | null;
 }
 
+// The first view shows an edit already applied, so the methods have something to disagree on.
+const START_EDIT: Edit = { ...NO_EDIT, caption: true, jpeg: 25 };
+
 const messageFrom = (problem: unknown) =>
   problem instanceof Error ? problem.message : "Something went wrong. Reload the page.";
 
@@ -54,7 +57,7 @@ export function Playground() {
   // A null selection follows Picture 1, including when it is an upload.
   const [second, setSecond] = useState<Chosen | null>(null);
   const base = second ?? original;
-  const [edit, setEdit] = useState<Edit>(NO_EDIT);
+  const [edit, setEdit] = useState<Edit>(START_EDIT);
   const [edited, setEdited] = useState<{ base: Chosen; picture: Picture } | null>(null);
   const requests = useRef({ first: 0, second: 0 });
   const [algorithmId, setAlgorithmId] = useState<AlgorithmId>("phash");
