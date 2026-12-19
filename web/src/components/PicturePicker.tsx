@@ -44,7 +44,7 @@ export function PicturePicker({ label, picture, entry, onPick, onUpload }: Pictu
   return (
     <div
       ref={rootRef}
-      className="relative"
+      className="relative min-w-0 grow"
       onDragOver={(event) => {
         event.preventDefault();
         setDragging(true);
@@ -68,13 +68,14 @@ export function PicturePicker({ label, picture, entry, onPick, onUpload }: Pictu
       >
         {picture ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={picture.url} alt="" className="w-12 h-10 object-cover rounded-[3px] bg-zinc-950" />
+          <img src={picture.url} alt="" className="w-12 h-12 object-cover rounded-[3px] bg-zinc-950" />
         ) : (
-          <span className="w-12 h-10 rounded-[3px] bg-zinc-800" />
+          <span className="w-12 h-12 rounded-[3px] bg-zinc-800" />
         )}
         <span className="min-w-0 flex-1">
-          <span className="block text-xs text-zinc-200 truncate">{picture?.name ?? "Choose"}</span>
-          <span className="block text-[11px] text-zinc-500 truncate">
+          <span className="block text-xs font-medium text-zinc-200">{label}</span>
+          <span className="block text-xs text-zinc-300 truncate">{picture?.name ?? "Choose"}</span>
+          <span className="block text-[11px] text-zinc-400 truncate">
             {entry ? entry.note : picture && `${picture.width}×${picture.height}`}
           </span>
         </span>
@@ -98,9 +99,9 @@ export function PicturePicker({ label, picture, entry, onPick, onUpload }: Pictu
         <div
           role="dialog"
           aria-label={label}
-          className="absolute z-30 left-0 top-full mt-1 w-[min(436px,calc(100vw-48px))] rounded-md bg-zinc-950 border border-zinc-700 shadow-2xl"
+          className="absolute z-30 left-0 top-full mt-1 w-[min(436px,calc(100vw-48px))] lg:w-[274px] rounded-md bg-zinc-950 border border-zinc-700 shadow-2xl"
         >
-          <div className="grid grid-cols-7 gap-1 p-2 max-h-[380px] overflow-y-auto">
+          <div className="grid grid-cols-6 lg:grid-cols-5 gap-1 p-2 max-h-[min(32vh,300px)] overflow-y-auto">
             {LIBRARY.map((option) => (
               <button
                 key={option.id}
@@ -125,7 +126,7 @@ export function PicturePicker({ label, picture, entry, onPick, onUpload }: Pictu
               </button>
             ))}
           </div>
-          <div className="flex items-center justify-between gap-3 p-2 border-t border-zinc-800">
+          <div className="flex items-center justify-between gap-1 p-2 border-t border-zinc-800">
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
