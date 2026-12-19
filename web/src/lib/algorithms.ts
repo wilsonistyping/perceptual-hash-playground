@@ -15,8 +15,6 @@ export type AlgorithmId = "sha256" | "color" | "ahash" | "dhash" | "phash" | "pd
 interface Base {
   id: AlgorithmId;
   name: string;
-  /** What the method looks at, in a few words. */
-  reads: string;
   /** How it works, for someone who has never met it. */
   method: string;
   /** What it is blind to. */
@@ -61,7 +59,6 @@ export const ALGORITHMS: Algorithm[] = [
     id: "sha256",
     kind: "file",
     name: "SHA-256",
-    reads: "Every byte of the file",
     method:
       "Scrambles the file's bytes into 256 bits. Changing a single byte changes about half of them, so two files either match exactly or look unrelated.",
     weakness: "any re-save, even one nobody can see",
@@ -73,7 +70,6 @@ export const ALGORITHMS: Algorithm[] = [
     id: "color",
     kind: "color",
     name: "Average color",
-    reads: "One color for the whole picture",
     method:
       "Averages every pixel into one color, then measures how far apart two colors are. Black to white is 441.",
     weakness: "recoloring, and unrelated pictures that share a palette",
@@ -86,7 +82,6 @@ export const ALGORITHMS: Algorithm[] = [
     kind: "areas",
     span: 1,
     name: "aHash",
-    reads: "Which areas are brighter than average",
     method:
       "Shrinks the picture to 8×8 gray squares. Each bit says whether a square is brighter than the average of all 64.",
     weakness: "cropping, and unrelated pictures lit the same way",
@@ -100,7 +95,6 @@ export const ALGORITHMS: Algorithm[] = [
     kind: "areas",
     span: 2,
     name: "dHash",
-    reads: "Where it gets brighter, left to right",
     method:
       "Shrinks the picture to 9×8 gray squares. Each bit says whether a square is brighter than the one on its left.",
     weakness: "mirroring, and flat areas such as clear sky",
@@ -114,7 +108,6 @@ export const ALGORITHMS: Algorithm[] = [
     kind: "waves",
     firstWave: 0,
     name: "pHash",
-    reads: "The 64 broadest light and dark patterns",
     method:
       "Describes the picture as a mix of light and dark waves. Each bit says whether one of the 64 broadest waves is stronger than the median.",
     weakness: "cropping and turning",
@@ -128,7 +121,6 @@ export const ALGORITHMS: Algorithm[] = [
     kind: "waves",
     firstWave: 1,
     name: "PDQ",
-    reads: "256 light and dark patterns",
     method:
       "pHash's idea with four times the detail. Meta published it in 2019 for matching known harmful images, with 31 as the suggested cutoff.",
     weakness: "cropping and turning",
@@ -141,7 +133,6 @@ export const ALGORITHMS: Algorithm[] = [
     id: "dinohash",
     kind: "learned",
     name: "DINOHash",
-    reads: "96 features a neural network learned",
     method:
       "Runs the picture through DINOv2, a neural network, which scores 96 features of what it shows. Each bit says whether a score is above zero. Published in 2025 and trained to hold steady through crops and edits.",
     weakness: "different pictures of the same subject",

@@ -5,6 +5,7 @@ import { HelpCircle } from "lucide-react";
 import {
   ALGORITHMS,
   algorithmById,
+  between,
   DEFAULT_CUTOFFS,
   mathPrints,
   type AlgorithmId,
@@ -18,11 +19,11 @@ import {
   makeReposts,
   mergeStress,
   pairDistances,
-  relation,
   runStressTest,
   usualRange,
   type Hashed,
   type LibraryEntry,
+  type Ranges,
   type Repost,
   type StressResults,
 } from "@/lib/library";
@@ -31,7 +32,7 @@ import { loadPicture, type Picture } from "@/lib/picture";
 import { CutoffSlider } from "./CutoffSlider";
 import { EditControls } from "./EditControls";
 import { GuideDrawer } from "./GuideDrawer";
-import { MethodTable, type Ranges } from "./MethodTable";
+import { MethodPicker } from "./MethodPicker";
 import { PicturePicker } from "./PicturePicker";
 import { SearchControls, SearchView } from "./SearchView";
 import { Segmented } from "./Segmented";
@@ -227,8 +228,6 @@ export function Playground() {
     () => candidate && { ...mathPrints(candidate), dinohash: learned.candidate?.bits ?? null },
     [candidate, learned.candidate],
   );
-  const known =
-    original?.entry && other?.entry ? relation(original.entry, other.entry) : null;
 
   return (
     <div className="flex-1 flex flex-col">
@@ -348,12 +347,10 @@ export function Playground() {
         <div className="flex-1 min-w-0 flex flex-col gap-3">
           {view === "compare" && original && originalPrints && candidate && candidatePrints && (
             <>
-              <MethodTable
+              <MethodPicker
                 original={originalPrints}
                 candidate={candidatePrints}
-                relation={source === "edit" ? "copy" : known}
                 cutoffs={cutoffs}
-                ranges={ranges}
                 selected={algorithmId}
                 onSelect={setAlgorithmId}
               />
@@ -362,6 +359,7 @@ export function Playground() {
                 original={original.picture}
                 candidate={candidate}
                 learned={learned}
+                value={between(algorithmById[algorithmId], originalPrints, candidatePrints)}
                 cutoff={cutoffs[algorithmId]}
                 range={ranges[algorithmId]}
               />

@@ -20,6 +20,7 @@ import {
 } from "@/lib/library";
 import { useModel } from "@/lib/model";
 import { CutoffSlider } from "./CutoffSlider";
+import { MethodInfo } from "./MethodInfo";
 import { ModelLoader } from "./ModelLoader";
 
 interface SearchControlsProps {
@@ -35,19 +36,23 @@ export function SearchControls({ algorithmId, onAlgorithm, cutoffs, onCutoff }: 
     <div className="flex flex-col gap-3">
       <div role="radiogroup" aria-label="Method" className="flex flex-col">
         {ALGORITHMS.map((option) => (
-          <button
+          <div
             key={option.id}
-            type="button"
-            role="radio"
-            aria-checked={option.id === algorithmId}
-            onClick={() => onAlgorithm(option.id)}
-            className={`px-2 py-1.5 rounded-md text-left transition-colors ${
+            className={`relative flex rounded-md transition-colors ${
               option.id === algorithmId ? "bg-zinc-800" : "hover:bg-zinc-900"
             }`}
           >
-            <span className="block text-xs font-medium text-zinc-100">{option.name}</span>
-            <span className="block text-[11px] text-zinc-400">{option.reads}</span>
-          </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={option.id === algorithmId}
+              onClick={() => onAlgorithm(option.id)}
+              className="flex-1 px-2 py-1.5 text-left text-xs font-medium text-zinc-100"
+            >
+              {option.name}
+            </button>
+            <MethodInfo algorithm={option} />
+          </div>
         ))}
       </div>
       {algorithm.cutoff ? (
