@@ -1,25 +1,26 @@
 # Perceptual Hash Playground
 
-Compare six image-fingerprinting methods in the browser to see which still recognize an image after crops, captions and recompression.
+Compare seven image-fingerprinting methods in the browser to see which still recognize an image after crops, captions and recompression.
 
 [Open the playground](https://perceptual-hash-playground.up.railway.app)
 
-![Compare view testing a JPEG quality 25 Mona Lisa with a sticker across six methods: Average color, aHash and dHash match while SHA-256, pHash and PDQ miss, with the pHash trace highlighting 20 changed bits and one selected wave cell.](./docs/screenshots/compare.png)
+![Compare view testing a captioned JPEG quality 25 Mona Lisa across seven methods: aHash and DINOHash match while SHA-256, average color, dHash, pHash and PDQ miss, with the DINOHash trace showing 12 of 96 changed bits.](./docs/screenshots/compare.png)
 
 ## Stack
 
-Next.js 16, React 19, TypeScript and Tailwind CSS 4. Hashing runs entirely in the browser: Web Crypto hashes raw file bytes for SHA-256 while Canvas 2D decodes working images up to 640 px on the long side for edits and visual fingerprints, so uploads never leave your device. Vitest and Sharp run the hash tests; Python scripts build the library and reference fixtures.
+Next.js 16, React 19, TypeScript and Tailwind CSS 4. Hashing runs entirely in the browser: Web Crypto hashes raw file bytes for SHA-256 while Canvas 2D decodes working images up to 640 px on the long side for edits and visual fingerprints, so uploads never leave your device. DINOHash's 89 MB model downloads only on request and runs in a Web Worker through ONNX Runtime Web, on WebGPU where the browser has it and WebAssembly otherwise. Vitest and Sharp run the hash tests; Python scripts build the library and reference fixtures.
 
 ## How it works
 
-- **Compare** puts SHA-256, average color, aHash, dHash, pHash and PDQ side by side, shading the middle 90% of distances between unrelated library images on each scale to give the cutoff context. Pointer or arrow-key selection on any fingerprint bit highlights the matching image region or frequency wave on both pictures.
+- **Compare** puts SHA-256, average color, aHash, dHash, pHash, PDQ and DINOHash side by side, shading the middle 90% of distances between unrelated library images on each scale to give the cutoff context. Pointer or arrow-key selection on any fingerprint bit highlights the matching image region or frequency wave on both pictures.
 - **Search** plots copies, lookalikes and unrelated library images in separate lanes ranked by distance; moving the cutoff immediately flags missed copies and false matches.
 - **Stress test** applies 14 edit presets to 23 distinct works from the 36-image library (counting multi-scan works once) alongside lookalike and unrelated false-match rates. Clicking any edit cell opens Compare with that method and edit loaded, preserving cutoffs across views.
 
 ## Structure
 
 - [Components](./web/src/components/) implement the three views, canvas bit grids, trace inspectors and cutoff controls.
-- [Hash functions](./web/src/lib/hash/) implement aHash, dHash, pHash and PDQ in TypeScript; the [method definitions](./web/src/lib/algorithms.ts) pair them with SHA-256, average color and default cutoffs.
+- [Hash functions](./web/src/lib/hash/) implement aHash, dHash, pHash and PDQ in TypeScript; the [method definitions](./web/src/lib/algorithms.ts) pair them with SHA-256, average color, DINOHash and default cutoffs.
+- [model.ts](./web/src/lib/model.ts) loads the [DINOHash](https://arxiv.org/abs/2503.11195) model and queues pictures for the [worker](./web/src/lib/hash/dino.worker.ts) that runs it; [assets.mjs](./web/scripts/assets.mjs) downloads the model, which is not in Git.
 - [edits.ts](./web/src/lib/edits.ts) defines the Canvas image edits and the 14 stress-test presets.
 - [fetch_library.py](./scripts/fetch_library.py) prepares the [image library](./web/public/library/); [reference_hashes.py](./scripts/reference_hashes.py) generates the [test fixtures](./web/src/lib/hash/reference.json).
 - [basic-phash.py](./basic-phash.py) is the earlier command-line average-color experiment, using samples in [test-images](./test-images/).
@@ -32,14 +33,14 @@ npm ci
 npm run dev
 ```
 
-The development server defaults to [localhost:3000](http://localhost:3000).
+The development server defaults to [localhost:3000](http://localhost:3000). Its first start downloads the DINOHash model from Hugging Face into `web/public/models/`.
 
-Run `npm test` from `web/` to compare the TypeScript implementations against Python's ImageHash and pdqhash on eight images. The [tests](./web/src/lib/hash/bits.test.ts) allow for JPEG decoding differences of one bit for aHash and dHash, two for pHash and four for PDQ.
+Run `npm test` from `web/` to compare the TypeScript implementations against Python's ImageHash and pdqhash on eight images. The [tests](./web/src/lib/hash/bits.test.ts) allow for JPEG decoding differences of one bit for aHash and dHash, two for pHash and four for PDQ. The [DINOHash test](./web/src/lib/hash/dino.test.ts) runs the model on the same images and allows four bits against the authors' Node package, which resizes with a different filter.
 
 ## Deployment
 
-Railway hosts the static site. Run `npm run build` from `web/` and serve `web/out/`. The [Next.js configuration](./web/next.config.ts) enables static export.
+Railway hosts the static site. Run `npm run build` from `web/` and serve `web/out/`, which is about 145 MB with the model. The [Next.js configuration](./web/next.config.ts) enables static export.
 
 ## License
 
-The [MIT license](./LICENSE) covers the code. Images retain their own licenses. The [library catalog](./web/src/lib/library.json) lists credits and licenses for 33 of the 36 images; three Mona Lisa variants from `test-images/` have no recorded source.
+The [MIT license](./LICENSE) covers the code. The DINOHash model is MIT-licensed by its authors. Images retain their own licenses. The [library catalog](./web/src/lib/library.json) lists credits and licenses for 33 of the 36 images; three Mona Lisa variants from `test-images/` have no recorded source.
