@@ -28,10 +28,15 @@ function whereChanged(algorithm: GridAlgorithm, a: BitHash, b: BitHash): string 
   return most >= 0.75 ? `Most changes are in the ${place} half.` : null;
 }
 
+export function explainCount(algorithm: Algorithm, distance: number) {
+  return distance === 0
+    ? `All ${algorithm.size} answers are the same.`
+    : `${distance} of ${algorithm.size} answers changed.`;
+}
+
 export function explainBits(algorithm: GridAlgorithm, a: BitHash, b: BitHash, distance: number) {
-  if (distance === 0) return `All ${algorithm.size} answers are the same.`;
-  const count = `${distance} of ${algorithm.size} answers changed.`;
-  return [count, whereChanged(algorithm, a, b)].filter(Boolean).join(" ");
+  const count = explainCount(algorithm, distance);
+  return [count, distance > 0 && whereChanged(algorithm, a, b)].filter(Boolean).join(" ");
 }
 
 export function explainRange(algorithm: Algorithm, [low, high]: [number, number]) {
