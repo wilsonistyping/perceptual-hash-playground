@@ -103,7 +103,7 @@ export const ALGORITHMS: Algorithm[] = [
     firstWave: 0,
     name: "pHash",
     method:
-      "Measures 64 patterns of light and dark in a 32×32 image. A wave stronger than the median gets a 1.",
+      "Ranks 64 patterns of light and dark by how closely each fits a 32×32 copy of the picture. The top half get a 1.",
     weakness: "Cropping or rotating shifts the patterns.",
     size: 64,
     defaultCutoff: 10,
@@ -116,7 +116,7 @@ export const ALGORITHMS: Algorithm[] = [
     firstWave: 1,
     name: "PDQ",
     method:
-      "Blurs the picture, samples it at 64×64 and measures 256 wave patterns. A wave stronger than the median gets a 1.",
+      "Blurs the picture, samples it at 64×64 and ranks 256 patterns of light and dark by how closely each fits. The top half get a 1.",
     weakness: "Cropping or rotating shifts the patterns.",
     size: 256,
     defaultCutoff: 31,
