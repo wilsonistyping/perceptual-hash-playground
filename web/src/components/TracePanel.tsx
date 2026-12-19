@@ -50,34 +50,49 @@ function Result({
   range,
 }: Pick<TracePanelProps, "algorithm" | "cutoff" | "range" | "value">) {
   const matches = value <= cutoff;
+  const at = (distance: number) => `${100 * distance / algorithm.size}%`;
+  const ticks = algorithm.kind === "color" ? [0, 100, 200, 300, 400, algorithm.size]
+    : [0, 1, 2, 3, 4].map((i) => i * algorithm.size / 4);
+
   return (
     <header className={styles.result}>
-      <h2 className="text-xl leading-tight font-semibold tracking-tight">{algorithm.name}</h2>
-      <span className={matches ? "text-green-400" : "text-bad"}>
-        {matches ? "Match" : "No match"}
-      </span>
-      <dl className={styles.stats}>
+      <div className={styles.verdict}>
+        <h2 className="text-xl leading-tight font-semibold tracking-tight">{algorithm.name}</h2>
+        <span className={matches ? "text-green-400" : "text-bad"}>
+          {matches ? "Match" : "No match"}
+        </span>
         {algorithm.kind !== "color" && (
-          <div>
-            <dt>Matching bits</dt>
-            <dd>{algorithm.size - value}/{algorithm.size}</dd>
-          </div>
+          <span className={styles.matching}>
+            Matching bits <strong>{algorithm.size - value}/{algorithm.size}</strong>
+          </span>
         )}
-        <div>
-          <dt>{algorithm.kind === "color" ? "RGB distance" : "Distance"}</dt>
-          <dd>{value}{algorithm.kind === "color" && `/${algorithm.size}`}</dd>
-        </div>
-        <div>
-          <dt>Cutoff</dt>
-          <dd>{cutoff}</dd>
-        </div>
-        {range && (
+      </div>
+      <div>
+        <dl className={styles.stats}>
           <div>
-            <dt>Unrelated pairs (middle 90%)</dt>
-            <dd>{range[0]}–{range[1]}</dd>
+            <dt><i className={styles.distance} />{algorithm.kind === "color" ? "RGB distance" : "Distance"}</dt>
+            <dd>{value}</dd>
           </div>
-        )}
-      </dl>
+          <div>
+            <dt><i className={styles.cutoff} />Cutoff</dt>
+            <dd>{cutoff}</dd>
+          </div>
+          {range && (
+            <div>
+              <dt><i className={styles.range} />Unrelated pairs (middle 90%)</dt>
+              <dd>{range[0]}–{range[1]}</dd>
+            </div>
+          )}
+        </dl>
+        <div className={styles.plot} aria-hidden="true">
+          {ticks.map((n) => (
+            <span key={n} style={{ left: at(n) }}>{n}</span>
+          ))}
+          {range && <i className={styles.range} style={{ left: at(range[0]), width: at(range[1] - range[0]) }} />}
+          <i className={styles.distance} style={{ width: at(value) }} />
+          <i className={styles.cutoff} style={{ left: at(cutoff) }} />
+        </div>
+      </div>
     </header>
   );
 }
