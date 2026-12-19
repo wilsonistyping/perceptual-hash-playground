@@ -33,7 +33,6 @@ export function TracePanel(props: TracePanelProps) {
   const pair = { original, candidate };
   return (
     <section className={styles.panel} aria-label={algorithm.name}>
-      <h2 className="text-xl leading-tight font-semibold tracking-tight">{algorithm.name}</h2>
       <Result algorithm={algorithm} cutoff={props.cutoff} range={props.range} value={value} />
       {algorithm.kind === "file" && <FileTrace {...pair} />}
       {algorithm.kind === "color" && <ColorTrace {...pair} />}
@@ -50,78 +49,41 @@ function Result({
   cutoff,
   range,
 }: Pick<TracePanelProps, "algorithm" | "cutoff" | "range" | "value">) {
-  const at = (v: number) => `${(v / algorithm.size) * 100}%`;
-  const ticks =
-    algorithm.size === 441
-      ? [0, 100, 200, 300, 441]
-      : Array.from({ length: 5 }, (_, i) => (i * algorithm.size) / 4);
-
-  if (algorithm.kind === "file") {
-    return (
-      <p className="mt-1.5 text-sm text-zinc-300">
-        {value === 0
-          ? "The file fingerprints are identical."
-          : `${value} of 256 bits differ. Even a one-byte edit can change half the bits.`}
-      </p>
-    );
-  }
-
+  const matches = value <= cutoff;
   return (
-    <div className="mt-2 pb-2 border-b border-zinc-800">
-      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-0.5 text-[13px] text-zinc-300">
-        <span className="inline-flex items-center gap-2">
-          <span className="size-2.5 rounded-full bg-zinc-100" />
-          Distance
-          <strong className="font-mono text-base text-zinc-100">{value}</strong>
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="w-0.5 h-4 bg-amber-400" />
-          Match cutoff
-          <strong className="font-mono text-base text-zinc-100">{cutoff}</strong>
-        </span>
-        {range && (
-          <span className="flex items-center gap-2">
-            <span className="w-4 h-2.5 bg-zinc-600" />
-            Unrelated library pairs (middle 90%)
-            <strong className="font-mono text-sm text-zinc-100">
-              {range[0]}–{range[1]}
-            </strong>
-          </span>
+    <header className={styles.result}>
+      <h2 className="text-xl leading-tight font-semibold tracking-tight">{algorithm.name}</h2>
+      <span className={matches ? "text-green-400" : "text-bad"}>
+        {matches ? "Match" : "No match"}
+      </span>
+      <dl className={styles.stats}>
+        {algorithm.kind !== "color" && (
+          <div>
+            <dt>Matching bits</dt>
+            <dd>{algorithm.size - value}/{algorithm.size}</dd>
+          </div>
         )}
-      </div>
-      <div aria-hidden="true" className="relative mx-2 mt-1 h-9 text-xs font-mono text-zinc-400">
-        <div className="absolute inset-x-0 top-3 h-px bg-zinc-600" />
+        <div>
+          <dt>{algorithm.kind === "color" ? "RGB distance" : "Distance"}</dt>
+          <dd>{value}{algorithm.kind === "color" && `/${algorithm.size}`}</dd>
+        </div>
+        <div>
+          <dt>Cutoff</dt>
+          <dd>{cutoff}</dd>
+        </div>
         {range && (
-          <div
-            className="absolute top-1.5 h-3 bg-zinc-600"
-            style={{ left: at(range[0]), width: at(range[1] - range[0]) }}
-          />
+          <div>
+            <dt>Unrelated pairs (middle 90%)</dt>
+            <dd>{range[0]}–{range[1]}</dd>
+          </div>
         )}
-        {ticks.map((n) => (
-          <span
-            key={n}
-            style={{ left: at(n) }}
-            className="absolute top-2 -translate-x-1/2 flex flex-col items-center gap-1.5"
-          >
-            <span className="h-2 w-px bg-zinc-400" />
-            {n}
-          </span>
-        ))}
-        <span
-          className="absolute w-0.5 h-6 -translate-x-1/2 bg-amber-400"
-          style={{ left: at(cutoff) }}
-        />
-        <span
-          className="absolute top-1.5 -translate-x-1/2 size-3 rounded-full bg-zinc-100 ring-2 ring-zinc-950"
-          style={{ left: at(value) }}
-        />
-      </div>
-    </div>
+      </dl>
+    </header>
   );
 }
 
 const StageSize = createContext(150);
-const labels = ["Original", "Candidate"];
+const labels = ["Picture 1", "Picture 2"];
 
 function Stage({
   title,
@@ -222,7 +184,7 @@ function Stages({
 
 function FileTrace(pair: Pair) {
   return (
-    <div className="mt-3 grid grid-cols-2 gap-3 border-t border-zinc-800 pt-3">
+    <div className="mt-3 grid grid-cols-2 gap-3">
       {[pair.original, pair.candidate].map((picture, i) => (
         <section key={i}>
           <h3 className="text-sm font-semibold">{labels[i]}</h3>
@@ -252,41 +214,29 @@ function FileTrace(pair: Pair) {
   );
 }
 
-function ColorTrace(pair: Pair) {
-  const pictures = [pair.original, pair.candidate];
+function ColorTrace({ original, candidate }: Pair) {
   return (
-    <Stages {...pair}>
-      <Stage title="Average color">
-        {pictures.map((picture, i) => (
-          <span
-            key={i}
-            className="aspect-square rounded-sm border border-white/10"
+    <div className={styles.colors}>
+      {[original, candidate].map((picture, i) => (
+        <section key={i}>
+          <h3 className="text-sm font-semibold">{labels[i]}</h3>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={picture.url} alt={picture.name} />
+          <div
+            className={styles.colorSample}
             style={{ background: `rgb(${picture.averageColor.join(" ")})` }}
           />
-        ))}
-      </Stage>
-      <Stage title="Channels" legend="0–255">
-        {pictures.map((picture, i) => (
-          <div className="flex flex-col gap-3 text-xs" key={i}>
-            {["Red", "Green", "Blue"].map((name, j) => (
-              <div key={name} className="grid grid-cols-[34px_1fr_24px] items-center gap-2">
-                {name}
-                <span className="h-2 bg-zinc-800">
-                  <span
-                    className="block h-full"
-                    style={{
-                      width: `${(picture.averageColor[j] / 255) * 100}%`,
-                      background: ["#eb6263", "#0aac23", "#338ced"][j],
-                    }}
-                  />
-                </span>
-                <span className="font-mono text-right">{picture.averageColor[j]}</span>
+          <dl className={styles.channels}>
+            {["Red", "Green", "Blue"].map((channel, j) => (
+              <div key={channel}>
+                <dt>{channel}</dt>
+                <dd>{picture.averageColor[j]}</dd>
               </div>
             ))}
-          </div>
-        ))}
-      </Stage>
-    </Stages>
+          </dl>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -478,8 +428,8 @@ function GridTrace({
           title={`${width}×${height} grayscale`}
           legend={`${algorithm.name} stretches the picture to fit.`}
         >
-          <Sample sampled={a.sampled} label="Original, grayscale" />
-          <Sample sampled={b.sampled} label="Candidate, grayscale" />
+          <Sample sampled={a.sampled} label="Picture 1, grayscale" />
+          <Sample sampled={b.sampled} label="Picture 2, grayscale" />
         </Stage>
         <Fingerprints {...{ algorithm, a, b, index, select }} />
       </Stages>
