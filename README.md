@@ -39,7 +39,7 @@ Run `npm test` from `web/` to compare the TypeScript implementations against Pyt
 
 ## Deployment
 
-Railway hosts the static site. Run `npm run build` from `web/` and serve `web/out/`, which is about 145 MB with the model. The [Next.js configuration](./web/next.config.ts) enables static export.
+Railway hosts the static site. Run `npm run build` from `web/` and serve `web/out/`, which is about 122 MB with the model. Railway refuses files over 25 MB, so the build [splits](./web/scripts/split.mjs) the model and the ONNX runtime into 16 MB parts that the browser joins. The [Next.js configuration](./web/next.config.ts) enables static export.
 
 ## License
 
