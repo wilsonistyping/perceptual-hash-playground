@@ -79,6 +79,26 @@ interface Found {
   open: () => void;
 }
 
+type Target = { result: Found; source: "plot" | "card" };
+
+function useHighlight(results: Found[]) {
+  const [pointer, setPointer] = useState<Target | null>(null);
+  const [focus, setFocus] = useState<Target | null>(null);
+  const active = pointer ?? focus;
+  return {
+    current: active && results.includes(active.result) ? active : null,
+    bind: (result: Found, source: Target["source"]) => ({
+      onPointerEnter: () => setPointer({ result, source }),
+      onPointerLeave: () => setPointer(null),
+      onFocus: () => {
+        setPointer(null);
+        setFocus({ result, source });
+      },
+      onBlur: () => setFocus(null),
+    }),
+  };
+}
+
 interface Lane {
   relation: Relation;
   label: string;
@@ -141,6 +161,7 @@ export function SearchView({
     return [...edited, ...others].sort((a, b) => a.distance - b.distance);
   }, [algorithm, original, entry, library, reposts, onOpenEntry, onOpenEdit]);
 
+  const highlight = useHighlight(results);
   const matched = results.filter((result) => result.distance <= cutoff);
   const missed = results.filter((result) => result.distance > cutoff);
   const lanes: Lane[] = LANES.map((lane) => {
@@ -170,15 +191,20 @@ export function SearchView({
             </span>
           )}
         </div>
-        <StripPlot key={algorithmId} lanes={lanes} cutoff={cutoff} maxCutoff={algorithm.cutoff?.max} />
+        <StripPlot
+          lanes={lanes}
+          cutoff={cutoff}
+          maxCutoff={algorithm.cutoff?.max}
+          highlight={highlight}
+        />
       </section>
       <section
         aria-label="Search results"
         className="relative rounded-md border border-zinc-800 bg-zinc-950 lg:min-h-64 lg:flex-1"
       >
         <div className="space-y-3 p-3 lg:absolute lg:inset-0 lg:overflow-y-auto [color-scheme:dark]">
-          <Results title="Matches" results={matched} matches />
-          <Results title="No match" results={missed} matches={false} />
+          <Results title="Matches" results={matched} matches highlight={highlight} />
+          <Results title="No match" results={missed} matches={false} highlight={highlight} />
         </div>
       </section>
     </div>
@@ -202,12 +228,15 @@ function StripPlot({
   lanes,
   cutoff,
   maxCutoff,
+  highlight,
 }: {
   lanes: Lane[];
   cutoff: number;
   maxCutoff?: number;
+  highlight: ReturnType<typeof useHighlight>;
 }) {
-  const [hovered, setHovered] = useState<Found | null>(null);
+  const active = highlight.current;
+  const hovered = active?.source === "plot" ? active.result : null;
   const plot = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(300);
   useEffect(() => {
@@ -251,6 +280,7 @@ function StripPlot({
             style={{ height: lane.height }}
           >
             {lane.dots.map(({ result, level }) => {
+              const selected = active?.result === result;
               const matches = result.distance <= cutoff;
               const falseMatch = matches && isWrong(result, matches);
               return (
@@ -259,15 +289,14 @@ function StripPlot({
                   type="button"
                   aria-label={`Compare ${result.title}, ${result.note}, distance ${result.distance}`}
                   onClick={result.open}
-                  onPointerEnter={() => setHovered(result)}
-                  onPointerLeave={() => setHovered(null)}
-                  onFocus={() => setHovered(result)}
-                  onBlur={() => setHovered(null)}
-                  className="absolute -translate-x-1/2 cursor-pointer p-px hover:z-10 hover:scale-150"
+                  {...highlight.bind(result, "plot")}
+                  className={`absolute -translate-x-1/2 cursor-pointer p-px ${selected ? "z-10" : ""}`}
                   style={{ width: dot, height: dot, left: at(result.distance), bottom: 2 + level * dot }}
                 >
                   <span
-                    className={`block size-full ring-1 ring-zinc-950 ${
+                    className={`pointer-events-none block size-full ${
+                      selected ? "scale-150 ring-2 ring-white" : "ring-1 ring-zinc-950"
+                    } ${
                       falseMatch ? "rotate-45 bg-bad" : matches ? "rounded-full bg-good" : "rounded-full bg-zinc-500"
                     }`}
                   />
@@ -306,7 +335,17 @@ function StripPlot({
   );
 }
 
-function Results({ title, results, matches }: { title: string; results: Found[]; matches: boolean }) {
+function Results({
+  title,
+  results,
+  matches,
+  highlight,
+}: {
+  title: string;
+  results: Found[];
+  matches: boolean;
+  highlight: ReturnType<typeof useHighlight>;
+}) {
   return (
     <div>
       <h2 className="mb-1.5 text-sm font-semibold text-zinc-100">
@@ -320,8 +359,11 @@ function Results({ title, results, matches }: { title: string; results: Found[];
               <button
                 type="button"
                 onClick={result.open}
+                {...highlight.bind(result, "card")}
                 title={`${result.title}, ${result.note}, distance ${result.distance}`}
-                className={`w-full cursor-pointer overflow-hidden rounded-md border bg-zinc-900 text-left hover:border-zinc-300 ${
+                className={`w-full cursor-pointer overflow-hidden rounded-md border bg-zinc-900 text-left ${
+                  highlight.current?.result === result ? "ring-2 ring-white" : ""
+                } ${
                   wrong ? "border-bad" : "border-zinc-800"
                 }`}
               >
