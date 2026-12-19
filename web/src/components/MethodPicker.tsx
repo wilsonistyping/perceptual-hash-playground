@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronRight, Minus, X } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import {
   ALGORITHMS,
   between,
@@ -17,6 +17,36 @@ interface MethodPickerProps {
   cutoffs: Cutoffs;
   selected: AlgorithmId;
   onSelect: (id: AlgorithmId) => void;
+}
+
+// Drawn on one 7-unit-wide box so the cross, tick and dash sit the same in every mark.
+const GLYPHS = {
+  match: "M3.5 7.5 6 10l4.5-5.5",
+  miss: "m3.5 3.5 7 7m0-7-7 7",
+  pending: "M3.5 7h7",
+};
+
+function Mark({ matches, className }: { matches: boolean | null; className: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`shrink-0 grid place-items-center text-zinc-950 ${
+        matches === null ? "bg-zinc-500" : matches ? "bg-good" : "bg-bad"
+      } ${className}`}
+    >
+      <svg
+        viewBox="0 0 14 14"
+        className="size-3.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d={GLYPHS[matches === null ? "pending" : matches ? "match" : "miss"]} />
+      </svg>
+    </span>
+  );
 }
 
 /**
@@ -48,12 +78,12 @@ export function MethodPicker({
     <section aria-label="Methods" className="border-b border-zinc-800 p-2">
       <div className="flex items-center gap-3 px-1 mb-1 text-xs text-zinc-300">
         <h2 className="mr-auto text-sm font-semibold text-zinc-100">Methods</h2>
-        <span className="flex items-center gap-1">
-          <Check size={15} className="text-good" />
+        <span className="flex items-center gap-1.5">
+          <Mark matches className="size-3.5" />
           Match
         </span>
-        <span className="flex items-center gap-1">
-          <X size={15} className="text-bad" />
+        <span className="flex items-center gap-1.5">
+          <Mark matches={false} className="size-3.5" />
           No match
         </span>
       </div>
@@ -62,7 +92,6 @@ export function MethodPicker({
       </p>
       {rows.map(({ algorithm, matches }) => {
         const active = selected === algorithm.id;
-        const Icon = matches === null ? Minus : matches ? Check : X;
         return (
           <div
             key={algorithm.id}
@@ -74,14 +103,7 @@ export function MethodPicker({
               onClick={() => onSelect(algorithm.id)}
               className="flex-1 flex items-center gap-2.5 h-7 text-sm font-medium"
             >
-              <span
-                aria-hidden="true"
-                className={`w-5 self-stretch grid place-items-center text-zinc-950 ${
-                  matches === null ? "bg-zinc-500" : matches ? "bg-good" : "bg-bad"
-                }`}
-              >
-                <Icon size={14} strokeWidth={3} />
-              </span>
+              <Mark matches={matches} className="w-5 self-stretch" />
               {algorithm.name}
               <span className={matches === null ? "text-xs font-normal text-zinc-400" : "sr-only"}>
                 {matches === null ? pending : matches ? "match" : "no match"}
